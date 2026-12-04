@@ -13,7 +13,7 @@ simba_ensure_verifikasi_schema($conn);
 $id_user = (int) $_SESSION['id_user'];
 
 // Ambil data profil akademik pendaftar
-$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, jenjang, jurusan, ipk FROM users WHERE id_user = ?");
+$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, jenjang, jurusan, ipk, semester, no_hp FROM users WHERE id_user = ?");
 mysqli_stmt_bind_param($stmt_user, "i", $id_user);
 mysqli_stmt_execute($stmt_user);
 $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
@@ -22,7 +22,9 @@ $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'nim'          => '',
     'jenjang'      => '',
     'jurusan'      => '',
-    'ipk'          => ''
+    'ipk'          => '',
+    'semester'     => '',
+    'no_hp'        => ''
 ];
 
 // Ambil daftar program beasiswa
@@ -217,6 +219,7 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                             <span class="profile-chip">NIM: <?= htmlspecialchars($profil_user['nim'] ?: 'Belum diisi') ?></span>
                             <span class="profile-chip">Jenjang: <?= htmlspecialchars($profil_user['jenjang'] ?: 'Belum diisi') ?></span>
                             <span class="profile-chip">Jurusan: <?= htmlspecialchars($profil_user['jurusan'] ?: 'Belum diisi') ?></span>
+                            <span class="profile-chip">Semester: <?= !empty($profil_user['semester']) ? htmlspecialchars((string)$profil_user['semester']) : '-' ?></span>
                             <span class="profile-chip">IPK: <?= ($profil_user['ipk'] !== null && $profil_user['ipk'] !== '') ? number_format((float)$profil_user['ipk'], 2) : '-' ?></span>
                         </div>
                     </div>
@@ -273,6 +276,11 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                 <option value="<?= htmlspecialchars(strtolower($p), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($p) ?></option>
                             <?php endforeach; ?>
                         </select>
+                        <select id="filterKuota" class="filter-select" aria-label="Filter Kuota">
+                            <option value="">Semua Kuota</option>
+                            <option value="besar">Kuota Besar (&ge; 50)</option>
+                            <option value="terbatas">Kuota Terbatas (&lt; 50)</option>
+                        </select>
                         <div class="search-box">
                             <i class="ri-search-line"></i>
                             <input type="text" id="searchBeasiswa" placeholder="Cari nama / penyelenggara...">
@@ -291,21 +299,47 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                             $b_jenjang    = $b['jenjang'] ?? 'S1 / D3';
                             $b_jurusan    = $b['jurusan'] ?? 'Semua Jurusan';
                             $b_provider   = $b['penyelenggara'] ?? 'SIMBA Foundation';
+                            $b_kuota      = (int)($b['kuota'] ?? 0);
+
+                            $sisa_label = '';
+                            $sisa_cls   = '';
+                            if (!empty($b['deadline'])) {
+                                $diff_d = (int) round((strtotime($b['deadline']) - strtotime(date('Y-m-d'))) / 86400);
+                                if ($diff_d < 0) {
+                                    $sisa_label = 'Berakhir';
+                                    $sisa_cls   = 'deadline-soon';
+                                } elseif ($diff_d === 0) {
+                                    $sisa_label = 'Hari Terakhir';
+                                    $sisa_cls   = 'deadline-soon';
+                                } elseif ($diff_d <= 5) {
+                                    $sisa_label = $diff_d . ' Hari Lagi';
+                                    $sisa_cls   = 'deadline-soon';
+                                } else {
+                                    $sisa_label = $diff_d . ' Hari Lagi';
+                                }
+                            }
                         ?>
                             <div class="beasiswa-card"
                                  data-title="<?= htmlspecialchars(strtolower($b['nama_beasiswa'] . ' ' . $b_provider . ' ' . $b['deskripsi']), ENT_QUOTES, 'UTF-8') ?>"
                                  data-jenjang="<?= htmlspecialchars(strtolower($b_jenjang), ENT_QUOTES, 'UTF-8') ?>"
-                                 data-jurusan="<?= htmlspecialchars(strtolower($b_jurusan), ENT_QUOTES, 'UTF-8') ?>">
+                                 data-jurusan="<?= htmlspecialchars(strtolower($b_jurusan), ENT_QUOTES, 'UTF-8') ?>"
+                                 data-kuota="<?= $b_kuota ?>">
                                 <div class="b-card-top">
-                                    <span class="kuota-pill"><i class="ri-group-line"></i> Kuota: <?= (int)$b['kuota'] ?></span>
-                                    <span class="deadline-pill"><i class="ri-calendar-event-line"></i> <?= htmlspecialchars($b['deadline']) ?></span>
+                                    <span class="kuota-pill"><i class="ri-group-line"></i> Kuota: <?= $b_kuota ?></span>
+                                    <span class="deadline-pill <?= $sisa_cls ?>" title="Batas daftar: <?= htmlspecialchars($b['deadline'] ?? '-') ?>">
+                                        <i class="ri-calendar-event-line"></i>
+                                        <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : '-' ?>
+                                        <?= $sisa_label !== '' ? ' • ' . $sisa_label : '' ?>
+                                    </span>
                                 </div>
 
                                 <div class="b-meta-tags">
                                     <span class="meta-tag tag-provider"><i class="ri-building-2-line"></i> <?= htmlspecialchars($b_provider) ?></span>
                                     <span class="meta-tag"><i class="ri-graduation-cap-line"></i> <?= htmlspecialchars($b_jenjang) ?></span>
                                     <span class="meta-tag"><i class="ri-book-open-line"></i> <?= htmlspecialchars($b_jurusan) ?></span>
-                                    <?php if (!$is_open): ?>
+                                    <?php if ($is_open): ?>
+                                        <span class="meta-tag" style="background:#dcfce7; color:#15803d;"><i class="ri-checkbox-circle-line"></i> Dibuka</span>
+                                    <?php else: ?>
                                         <span class="meta-tag tag-closed"><i class="ri-lock-line"></i> Ditutup</span>
                                     <?php endif; ?>
                                 </div>
@@ -314,17 +348,13 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                 <p class="b-desc"><?= htmlspecialchars($b['deskripsi']) ?></p>
 
                                 <?php if ($already !== null): ?>
-                                    <a href="#status-pendaftaran" class="btn btn-outline-purple w-100">
+                                    <a href="monitoring_status.php" class="btn btn-outline-purple w-100">
                                         <i class="ri-checkbox-circle-line"></i> Sudah Terdaftar (<?= htmlspecialchars(ucfirst($already)) ?>)
                                     </a>
                                 <?php elseif ($is_open): ?>
-                                    <button type="button"
-                                            class="btn btn-orange w-100 open-apply-modal"
-                                            data-id="<?= $bid ?>"
-                                            data-nama="<?= htmlspecialchars($b['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                            data-provider="<?= htmlspecialchars($b_provider, ENT_QUOTES, 'UTF-8') ?>">
-                                        Ajukan Pendaftaran <i class="ri-arrow-right-up-line"></i>
-                                    </button>
+                                    <a href="daftar_beasiswa.php?id=<?= $bid ?>" class="btn btn-orange w-100">
+                                        Daftar Sekarang <i class="ri-arrow-right-up-line"></i>
+                                    </a>
                                 <?php else: ?>
                                     <button type="button" class="btn btn-outline-purple w-100" disabled style="opacity:0.6; cursor:not-allowed;">
                                         Pendaftaran Ditutup
@@ -332,6 +362,11 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
+                    </div>
+                    <div class="empty-state hidden" id="beasiswaFilterEmpty" style="margin-top: 12px;">
+                        <i class="ri-search-eye-line"></i>
+                        <h4>Program Beasiswa Tidak Ditemukan</h4>
+                        <p>Tidak ada program yang cocok dengan filter atau kata kunci pencarianmu. Coba atur ulang filter di atas.</p>
                     </div>
                 <?php else: ?>
                     <div class="empty-state">
@@ -409,7 +444,12 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                                         <i class="ri-file-text-line"></i> Transkrip
                                                     </a>
                                                 <?php endif; ?>
-                                                <?php if (empty($r['file_ktm']) && empty($r['file_transkrip'])): ?>
+                                                <?php if (!empty($r['file_pendukung'])): ?>
+                                                    <a href="../<?= htmlspecialchars($r['file_pendukung']) ?>" target="_blank" class="doc-link">
+                                                        <i class="ri-attachment-2"></i> Pendukung
+                                                    </a>
+                                                <?php endif; ?>
+                                                <?php if (empty($r['file_ktm']) && empty($r['file_transkrip']) && empty($r['file_pendukung'])): ?>
                                                     <span style="font-size:0.78rem; color:#9f92b0;">-</span>
                                                 <?php endif; ?>
                                             </div>
@@ -451,16 +491,10 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                                     <i class="ri-radar-line"></i> Pantau Proses
                                                 </a>
                                                 <?php if ($status_raw === 'revisi'): ?>
-                                                    <button type="button"
-                                                            class="status-badge badge-revisi open-revisi-modal"
-                                                            style="border:none; cursor:pointer;"
-                                                            data-id="<?= (int)$r['id_pendaftaran'] ?>"
-                                                            data-nama="<?= htmlspecialchars($r['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-ipk="<?= htmlspecialchars($r['ipk'], ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-alasan="<?= htmlspecialchars($r['alasan_mendaftar'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-catatan="<?= htmlspecialchars($r['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                                    <a href="daftar_beasiswa.php?revisi=<?= (int)$r['id_pendaftaran'] ?>"
+                                                       class="status-badge badge-revisi" style="text-decoration:none;">
                                                         <i class="ri-upload-2-line"></i> Perbaiki Berkas
-                                                    </button>
+                                                    </a>
                                                 <?php else: ?>
                                                     <span style="font-size:0.78rem; color:var(--text-muted);">
                                                         <?= !empty($r['tanggal_daftar']) ? date('d M Y', strtotime($r['tanggal_daftar'])) : '-' ?>
@@ -484,104 +518,6 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             </section>
         </div>
     </main>
-
-    <!-- ================= MODAL FORMULIR PENDAFTARAN & UPLOAD BERKAS ================= -->
-    <div class="modal-backdrop" id="applyModal">
-        <div class="modal-box modal-lg">
-            <div class="modal-header">
-                <h3>Formulir Pendaftaran Beasiswa</h3>
-                <button type="button" class="modal-close" id="closeApplyModal"><i class="ri-close-line"></i></button>
-            </div>
-            <p class="modal-desc" id="applyModalSub">Lengkapi IPK, alasan mendaftar, serta unggah dokumen syarat (KTM & Transkrip Nilai).</p>
-
-            <form action="../pendaftar/proses_daftar.php" method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="id_beasiswa" id="applyBeasiswaId">
-
-                <div class="dash-form-group">
-                    <label for="applyIpk">IPK Terakhir (Skala 0.00 - 4.00)</label>
-                    <input type="number" id="applyIpk" name="ipk" step="0.01" min="0" max="4" class="dash-input"
-                           value="<?= ($profil_user['ipk'] !== null && $profil_user['ipk'] !== '') ? htmlspecialchars($profil_user['ipk']) : '' ?>"
-                           placeholder="Contoh: 3.75" required>
-                </div>
-
-                <div class="dash-form-group">
-                    <label for="applyAlasan">Alasan & Motivasi Mendaftar</label>
-                    <textarea id="applyAlasan" name="alasan_mendaftar" rows="3" class="dash-textarea"
-                              placeholder="Ceritakan singkat prestasi, kondisi akademik, dan tujuanmu melamar beasiswa ini..." required></textarea>
-                </div>
-
-                <div class="form-grid-2">
-                    <div class="dash-form-group">
-                        <label for="applyKtm">Upload KTM (Kartu Tanda Mahasiswa)</label>
-                        <input type="file" id="applyKtm" name="file_ktm" accept=".pdf,.jpg,.jpeg,.png" class="dash-input" required>
-                        <span class="file-hint">Format PDF/JPG/PNG, maks 2 MB.</span>
-                        <div class="file-preview-chip" id="previewApplyKtm"></div>
-                    </div>
-                    <div class="dash-form-group">
-                        <label for="applyTranskrip">Upload Transkrip Nilai Terakhir</label>
-                        <input type="file" id="applyTranskrip" name="file_transkrip" accept=".pdf,.jpg,.jpeg,.png" class="dash-input" required>
-                        <span class="file-hint">Format PDF/JPG/PNG, maks 2 MB.</span>
-                        <div class="file-preview-chip" id="previewApplyTranskrip"></div>
-                    </div>
-                </div>
-
-                <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:18px;">
-                    <button type="button" class="btn btn-outline-purple" id="cancelApplyModal">Batal</button>
-                    <button type="submit" class="btn btn-orange">
-                        <i class="ri-send-plane-fill"></i> Kirim Pendaftaran
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ================= MODAL PERBAIKAN / REVISI BERKAS ================= -->
-    <div class="modal-backdrop" id="revisiModal">
-        <div class="modal-box modal-lg">
-            <div class="modal-header">
-                <h3>Perbaiki Berkas Lamaran</h3>
-                <button type="button" class="modal-close" id="closeRevisiModal"><i class="ri-close-line"></i></button>
-            </div>
-            <p class="modal-desc" id="revisiModalSub"></p>
-            <div class="catatan-box" id="revisiCatatanBox" style="max-width:100%; margin-bottom:16px; display:none;"></div>
-
-            <form action="../pendaftar/proses_daftar.php" method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="revisi_id" id="revisiId">
-
-                <div class="dash-form-group">
-                    <label for="revisiIpk">IPK Terakhir</label>
-                    <input type="number" id="revisiIpk" name="ipk" step="0.01" min="0" max="4" class="dash-input" required>
-                </div>
-
-                <div class="dash-form-group">
-                    <label for="revisiAlasan">Alasan & Motivasi Mendaftar</label>
-                    <textarea id="revisiAlasan" name="alasan_mendaftar" rows="3" class="dash-textarea" required></textarea>
-                </div>
-
-                <div class="form-grid-2">
-                    <div class="dash-form-group">
-                        <label for="revisiKtm">Ganti File KTM (Opsional)</label>
-                        <input type="file" id="revisiKtm" name="file_ktm" accept=".pdf,.jpg,.jpeg,.png" class="dash-input">
-                        <span class="file-hint">Kosongkan jika tidak mengubah KTM.</span>
-                        <div class="file-preview-chip" id="previewRevisiKtm"></div>
-                    </div>
-                    <div class="dash-form-group">
-                        <label for="revisiTranskrip">Ganti Transkrip Nilai (Opsional)</label>
-                        <input type="file" id="revisiTranskrip" name="file_transkrip" accept=".pdf,.jpg,.jpeg,.png" class="dash-input">
-                        <span class="file-hint">Kosongkan jika tidak mengubah Transkrip.</span>
-                        <div class="file-preview-chip" id="previewRevisiTranskrip"></div>
-                    </div>
-                </div>
-
-                <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:18px;">
-                    <button type="button" class="btn btn-outline-purple" id="cancelRevisiModal">Batal</button>
-                    <button type="submit" class="btn btn-orange">
-                        <i class="ri-upload-cloud-2-line"></i> Kirim Ulang Berkas
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <!-- ================= MODAL PROFIL AKADEMIK MAHASISWA ================= -->
     <div class="modal-backdrop" id="academicModal">
@@ -626,6 +562,23 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                         <label for="profIpk">IPK Saat Ini</label>
                         <input type="number" id="profIpk" name="ipk" step="0.01" min="0" max="4" class="dash-input"
                                value="<?= ($profil_user['ipk'] !== null && $profil_user['ipk'] !== '') ? htmlspecialchars($profil_user['ipk']) : '' ?>" placeholder="Contoh: 3.75">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="dash-form-group">
+                        <label for="profSemester">Semester Saat Ini</label>
+                        <select id="profSemester" name="semester" class="dash-select">
+                            <option value="">-- Pilih Semester --</option>
+                            <?php for ($s = 1; $s <= 14; $s++): ?>
+                                <option value="<?= $s ?>" <?= ((string)($profil_user['semester'] ?? '') === (string)$s) ? 'selected' : '' ?>>Semester <?= $s ?></option>
+                            <?php endfor; ?>
+                        </select>
+                    </div>
+                    <div class="dash-form-group">
+                        <label for="profNoHp">No. HP / WhatsApp</label>
+                        <input type="tel" id="profNoHp" name="no_hp" class="dash-input"
+                               value="<?= htmlspecialchars($profil_user['no_hp'] ?? '') ?>" placeholder="Contoh: 081234567890">
                     </div>
                 </div>
 
@@ -701,85 +654,48 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             });
         });
 
-        // 3. Pencarian & Filter Beasiswa (Nama + Jenjang + Jurusan)
+        // 3. Pencarian & Filter Beasiswa (Nama + Jenjang + Jurusan + Kuota)
         const searchInput   = document.getElementById('searchBeasiswa');
         const filterJenjang = document.getElementById('filterJenjang');
         const filterJurusan = document.getElementById('filterJurusan');
+        const filterKuota   = document.getElementById('filterKuota');
         const cards         = document.querySelectorAll('#beasiswaGrid .beasiswa-card');
+        const emptyFilterEl = document.getElementById('beasiswaFilterEmpty');
 
         function applyBeasiswaFilters() {
             const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
             const fj = filterJenjang ? filterJenjang.value.toLowerCase().trim() : '';
             const fp = filterJurusan ? filterJurusan.value.toLowerCase().trim() : '';
+            const fk = filterKuota ? filterKuota.value : '';
+            let visibleCount = 0;
 
             cards.forEach(card => {
                 const title   = card.getAttribute('data-title') || '';
                 const jenjang = card.getAttribute('data-jenjang') || '';
                 const jurusan = card.getAttribute('data-jurusan') || '';
+                const kuota   = parseInt(card.getAttribute('data-kuota') || '0', 10);
 
                 const matchKw = !kw || title.includes(kw);
                 const matchJ  = !fj || jenjang.includes(fj) || jenjang.includes('semua');
                 const matchP  = !fp || jurusan.includes(fp) || jurusan.includes('semua');
+                const matchK  = !fk || (fk === 'besar' ? kuota >= 50 : kuota < 50);
 
-                card.style.display = (matchKw && matchJ && matchP) ? 'flex' : 'none';
+                const show = (matchKw && matchJ && matchP && matchK);
+                card.style.display = show ? 'flex' : 'none';
+                if (show) visibleCount++;
             });
+
+            if (emptyFilterEl) {
+                emptyFilterEl.classList.toggle('hidden', visibleCount > 0 || cards.length === 0);
+            }
         }
 
         if (searchInput) searchInput.addEventListener('input', applyBeasiswaFilters);
         if (filterJenjang) filterJenjang.addEventListener('change', applyBeasiswaFilters);
         if (filterJurusan) filterJurusan.addEventListener('change', applyBeasiswaFilters);
+        if (filterKuota) filterKuota.addEventListener('change', applyBeasiswaFilters);
 
-        // 4. Modal Pendaftaran & Upload Dokumen
-        const applyModal = document.getElementById('applyModal');
-        const closeApplyModal = document.getElementById('closeApplyModal');
-        const cancelApplyModal = document.getElementById('cancelApplyModal');
-
-        document.querySelectorAll('.open-apply-modal').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.getElementById('applyBeasiswaId').value = btn.dataset.id;
-                document.getElementById('applyModalSub').innerHTML =
-                    'Program: <strong>' + btn.dataset.nama + '</strong> (' + btn.dataset.provider + ')';
-                applyModal.classList.add('show');
-            });
-        });
-        [closeApplyModal, cancelApplyModal].forEach(el => {
-            if (el) el.addEventListener('click', () => applyModal.classList.remove('show'));
-        });
-        applyModal.addEventListener('click', (e) => {
-            if (e.target === applyModal) applyModal.classList.remove('show');
-        });
-
-        // 5. Modal Revisi Berkas
-        const revisiModal = document.getElementById('revisiModal');
-        const closeRevisiModal = document.getElementById('closeRevisiModal');
-        const cancelRevisiModal = document.getElementById('cancelRevisiModal');
-
-        document.querySelectorAll('.open-revisi-modal').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.getElementById('revisiId').value = btn.dataset.id;
-                document.getElementById('revisiModalSub').innerHTML =
-                    'Perbaikan berkas untuk program: <strong>' + btn.dataset.nama + '</strong>';
-                document.getElementById('revisiIpk').value = btn.dataset.ipk;
-                document.getElementById('revisiAlasan').value = btn.dataset.alasan;
-
-                const catBox = document.getElementById('revisiCatatanBox');
-                if (btn.dataset.catatan) {
-                    catBox.innerHTML = '<strong>Catatan Admin:</strong> ' + btn.dataset.catatan;
-                    catBox.style.display = 'block';
-                } else {
-                    catBox.style.display = 'none';
-                }
-                revisiModal.classList.add('show');
-            });
-        });
-        [closeRevisiModal, cancelRevisiModal].forEach(el => {
-            if (el) el.addEventListener('click', () => revisiModal.classList.remove('show'));
-        });
-        revisiModal.addEventListener('click', (e) => {
-            if (e.target === revisiModal) revisiModal.classList.remove('show');
-        });
-
-        // 6. Modal Profil Akademik
+        // 4. Modal Profil Akademik
         const academicModal = document.getElementById('academicModal');
         const editAcademicBtn = document.getElementById('editAcademicBtn');
         const openAcademicModalBtn = document.getElementById('openAcademicModalBtn');
@@ -866,45 +782,6 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             photoInput.value = '';
             applyAvatar(null);
         });
-
-        // 8. Preview & Validasi Instan File Upload (KTM & Transkrip)
-        function bindDocPreview(inputId, previewId) {
-            const input = document.getElementById(inputId);
-            const chip  = document.getElementById(previewId);
-            if (!input || !chip) return;
-
-            input.addEventListener('change', () => {
-                const file = input.files[0];
-                if (!file) {
-                    chip.classList.remove('show');
-                    chip.innerHTML = '';
-                    return;
-                }
-                const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-                const tooBig = file.size > 2 * 1024 * 1024;
-                const safeName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                const sizeNote = tooBig
-                    ? '<strong style="color:#dc2626;">Ukuran melebihi 2 MB (' + sizeMb + ' MB)</strong>'
-                    : '<span>' + sizeMb + ' MB • Siap diunggah</span>';
-
-                if (file.type.startsWith('image/')) {
-                    const reader = new FileReader();
-                    reader.onload = (ev) => {
-                        chip.innerHTML = '<img src="' + ev.target.result + '" alt="Preview"><div><strong>' + safeName + '</strong><br>' + sizeNote + '</div>';
-                        chip.classList.add('show');
-                    };
-                    reader.readAsDataURL(file);
-                } else {
-                    chip.innerHTML = '<i class="ri-file-pdf-2-fill"></i><div><strong>' + safeName + '</strong><br>' + sizeNote + '</div>';
-                    chip.classList.add('show');
-                }
-            });
-        }
-
-        bindDocPreview('applyKtm', 'previewApplyKtm');
-        bindDocPreview('applyTranskrip', 'previewApplyTranskrip');
-        bindDocPreview('revisiKtm', 'previewRevisiKtm');
-        bindDocPreview('revisiTranskrip', 'previewRevisiTranskrip');
     </script>
 </body>
 </html>

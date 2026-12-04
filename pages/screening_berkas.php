@@ -18,7 +18,7 @@ if ($id_pendaftaran <= 0) {
 
 $stmt = mysqli_prepare($conn, "
     SELECT p.*,
-           u.nama_lengkap, u.email, u.nim, u.jenjang, u.jurusan, u.ipk AS profil_ipk,
+           u.nama_lengkap, u.email, u.nim, u.jenjang, u.jurusan, u.ipk AS profil_ipk, u.semester AS profil_semester, u.no_hp AS profil_no_hp,
            b.nama_beasiswa, b.penyelenggara, b.jenjang AS beasiswa_jenjang, b.kuota, b.deadline
     FROM pendaftaran p
     JOIN users u ON p.id_user = u.id_user
@@ -97,10 +97,13 @@ function simba_doc_type(?string $path): string {
 
 $ktm_path       = $data['file_ktm'] ?? '';
 $trans_path     = $data['file_transkrip'] ?? '';
+$pendukung_path = $data['file_pendukung'] ?? '';
 $ktm_exists     = !empty($ktm_path) && file_exists(dirname(__DIR__) . '/' . $ktm_path);
 $trans_exists   = !empty($trans_path) && file_exists(dirname(__DIR__) . '/' . $trans_path);
+$pend_exists    = !empty($pendukung_path) && file_exists(dirname(__DIR__) . '/' . $pendukung_path);
 $ktm_type       = $ktm_exists ? simba_doc_type($ktm_path) : 'none';
 $trans_type     = $trans_exists ? simba_doc_type($trans_path) : 'none';
+$pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -385,6 +388,44 @@ $trans_type     = $trans_exists ? simba_doc_type($trans_path) : 'none';
                                        placeholder="Catatan screening Transkrip (opsional, misal: IPK sesuai dengan formulir)">
                             </div>
                         </div>
+
+                        <?php if (!empty($pendukung_path)): ?>
+                            <!-- PANEL 3: DOKUMEN PENDUKUNG (CV / SERTIFIKAT / SKTM) -->
+                            <div class="screening-panel">
+                                <div class="screening-panel-title">
+                                    <h3><i class="ri-attachment-2"></i> 3. Dokumen Pendukung (Opsional)</h3>
+                                    <span class="doc-status-badge doc-status-ok"><i class="ri-file-check-line"></i> Terlampir</span>
+                                </div>
+
+                                <div class="doc-preview-frame <?= $pend_type === 'none' ? 'is-empty' : '' ?>">
+                                    <?php if ($pend_type === 'image'): ?>
+                                        <img src="../<?= htmlspecialchars($pendukung_path) ?>"
+                                             alt="Preview Dokumen Pendukung"
+                                             class="zoomable-doc-img"
+                                             data-full="../<?= htmlspecialchars($pendukung_path) ?>"
+                                             title="Klik untuk memperbesar gambar">
+                                    <?php elseif ($pend_type === 'pdf'): ?>
+                                        <iframe src="../<?= htmlspecialchars($pendukung_path) ?>" title="Preview PDF Dokumen Pendukung"></iframe>
+                                    <?php else: ?>
+                                        <div class="doc-preview-empty">
+                                            <i class="ri-file-warning-line"></i>
+                                            <p><strong>File fisik tidak ditemukan</strong></p>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <?php if ($pend_exists): ?>
+                                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                        <a href="../<?= htmlspecialchars($pendukung_path) ?>" target="_blank" class="doc-link" style="padding:7px 14px;">
+                                            <i class="ri-external-link-line"></i> Buka Tab Baru
+                                        </a>
+                                        <a href="../<?= htmlspecialchars($pendukung_path) ?>" download class="doc-link" style="padding:7px 14px;">
+                                            <i class="ri-download-2-line"></i> Unduh Berkas
+                                        </a>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <!-- KOLOM KANAN: PROFIL & KONTROL TAHAPAN VERIFIKASI (STICKY) -->
@@ -415,6 +456,14 @@ $trans_type     = $trans_exists ? simba_doc_type($trans_path) : 'none';
                                         <?= ($data['profil_ipk'] !== null && $data['profil_ipk'] !== '') ? number_format((float)$data['profil_ipk'], 2) : '-' ?>
                                         / <?= number_format((float)($data['ipk'] ?? 0), 2) ?>
                                     </strong>
+                                </div>
+                                <div class="applicant-meta-item">
+                                    <span>Semester</span>
+                                    <strong><?= !empty($data['semester'] ?? $data['profil_semester'] ?? '') ? 'Semester ' . htmlspecialchars((string)($data['semester'] ?? $data['profil_semester'])) : '-' ?></strong>
+                                </div>
+                                <div class="applicant-meta-item">
+                                    <span>No. HP / WhatsApp</span>
+                                    <strong><?= htmlspecialchars($data['no_hp'] ?? $data['profil_no_hp'] ?? '-') ?></strong>
                                 </div>
                             </div>
 

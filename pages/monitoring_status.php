@@ -327,15 +327,9 @@ if ($active_app) {
 
                         <?php if ($active_status === 'revisi'): ?>
                             <div style="margin-top: 16px;">
-                                <button type="button"
-                                        class="btn btn-orange open-revisi-modal"
-                                        data-id="<?= (int) $active_app['id_pendaftaran'] ?>"
-                                        data-nama="<?= htmlspecialchars($active_app['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                        data-ipk="<?= htmlspecialchars($active_app['ipk'], ENT_QUOTES, 'UTF-8') ?>"
-                                        data-alasan="<?= htmlspecialchars($active_app['alasan_mendaftar'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-catatan="<?= htmlspecialchars($active_app['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                <a href="daftar_beasiswa.php?revisi=<?= (int) $active_app['id_pendaftaran'] ?>" class="btn btn-orange">
                                     <i class="ri-upload-cloud-2-line"></i> Perbaiki & Unggah Ulang Berkas
-                                </button>
+                                </a>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -446,6 +440,13 @@ if ($active_app) {
                                 </strong>
                             </div>
                         </div>
+                        <?php if (!empty($active_app['file_pendukung'])): ?>
+                            <div style="margin-bottom:14px;">
+                                <a href="../<?= htmlspecialchars($active_app['file_pendukung']) ?>" target="_blank" class="doc-link" style="padding:8px 14px;">
+                                    <i class="ri-attachment-2"></i> Lihat Dokumen Pendukung (<?= htmlspecialchars(basename($active_app['file_pendukung'])) ?>)
+                                </a>
+                            </div>
+                        <?php endif; ?>
                         <div class="applicant-meta-item">
                             <span>Alasan & Motivasi Mendaftar</span>
                             <p style="font-size:0.9rem; color:var(--text-dark); margin-top:6px; line-height:1.6;">

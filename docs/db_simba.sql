@@ -62,9 +62,12 @@ CREATE TABLE `pendaftaran` (
   `id_user` int NOT NULL,
   `id_beasiswa` int NOT NULL,
   `ipk` decimal(3,2) DEFAULT NULL,
+  `semester` tinyint unsigned DEFAULT NULL,
+  `no_hp` varchar(25) DEFAULT NULL,
   `alasan_mendaftar` text,
   `file_ktm` varchar(255) DEFAULT NULL,
   `file_transkrip` varchar(255) DEFAULT NULL,
+  `file_pendukung` varchar(255) DEFAULT NULL,
   `status_ktm` varchar(30) NOT NULL DEFAULT 'menunggu',
   `status_transkrip` varchar(30) NOT NULL DEFAULT 'menunggu',
   `catatan_ktm` varchar(255) DEFAULT NULL,
@@ -80,10 +83,10 @@ CREATE TABLE `pendaftaran` (
 -- Dumping data for table `pendaftaran`
 --
 
-INSERT INTO `pendaftaran` (`id_pendaftaran`, `id_user`, `id_beasiswa`, `ipk`, `alasan_mendaftar`, `file_ktm`, `file_transkrip`, `status_ktm`, `status_transkrip`, `catatan_ktm`, `catatan_transkrip`, `status`, `tahap_verifikasi`, `catatan_admin`, `tanggal_daftar`) VALUES
-(1, 1, 3, '3.45', NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'menunggu', 'screening', NULL, '2026-11-22 18:03:58'),
-(2, 1, 2, '3.45', NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'ditolak', 'pengumuman', NULL, '2026-11-22 18:13:56'),
-(3, 1, 1, '3.45', NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'menunggu', 'screening', NULL, '2026-11-22 18:26:51');
+INSERT INTO `pendaftaran` (`id_pendaftaran`, `id_user`, `id_beasiswa`, `ipk`, `semester`, `no_hp`, `alasan_mendaftar`, `file_ktm`, `file_transkrip`, `file_pendukung`, `status_ktm`, `status_transkrip`, `catatan_ktm`, `catatan_transkrip`, `status`, `tahap_verifikasi`, `catatan_admin`, `tanggal_daftar`) VALUES
+(1, 1, 3, '3.45', NULL, NULL, NULL, NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'menunggu', 'screening', NULL, '2026-11-22 18:03:58'),
+(2, 1, 2, '3.45', NULL, NULL, NULL, NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'ditolak', 'pengumuman', NULL, '2026-11-22 18:13:56'),
+(3, 1, 1, '3.45', NULL, NULL, NULL, NULL, NULL, NULL, 'menunggu', 'menunggu', NULL, NULL, 'menunggu', 'screening', NULL, '2026-11-22 18:26:51');
 
 -- --------------------------------------------------------
 
@@ -102,6 +105,8 @@ CREATE TABLE `users` (
   `jenjang` varchar(20) DEFAULT NULL,
   `jurusan` varchar(100) DEFAULT NULL,
   `ipk` decimal(3,2) DEFAULT NULL,
+  `semester` tinyint unsigned DEFAULT NULL,
+  `no_hp` varchar(25) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

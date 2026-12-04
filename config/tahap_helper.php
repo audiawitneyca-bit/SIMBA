@@ -71,6 +71,15 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
         $cols[$row['Field']] = true;
     }
 
+    if (!isset($cols['file_pendukung'])) {
+        @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN file_pendukung VARCHAR(255) DEFAULT NULL AFTER file_transkrip");
+    }
+    if (!isset($cols['semester'])) {
+        @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN semester TINYINT UNSIGNED DEFAULT NULL AFTER ipk");
+    }
+    if (!isset($cols['no_hp'])) {
+        @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN no_hp VARCHAR(25) DEFAULT NULL AFTER semester");
+    }
     if (!isset($cols['tahap_verifikasi'])) {
         @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN tahap_verifikasi VARCHAR(40) NOT NULL DEFAULT 'screening' AFTER status");
         @mysqli_query($conn, "UPDATE pendaftaran SET tahap_verifikasi = 'pengumuman' WHERE LOWER(status) IN ('diterima', 'ditolak')");
@@ -89,6 +98,21 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
     }
     if (!isset($cols['updated_at'])) {
         @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER tanggal_daftar");
+    }
+
+    // Pastikan kolom opsional profil mahasiswa (semester, no_hp) tersedia di tabel users
+    $res_users = @mysqli_query($conn, "SHOW COLUMNS FROM users");
+    if ($res_users) {
+        $u_cols = [];
+        while ($urow = mysqli_fetch_assoc($res_users)) {
+            $u_cols[$urow['Field']] = true;
+        }
+        if (!isset($u_cols['semester'])) {
+            @mysqli_query($conn, "ALTER TABLE users ADD COLUMN semester TINYINT UNSIGNED DEFAULT NULL AFTER ipk");
+        }
+        if (!isset($u_cols['no_hp'])) {
+            @mysqli_query($conn, "ALTER TABLE users ADD COLUMN no_hp VARCHAR(25) DEFAULT NULL AFTER semester");
+        }
     }
 }
 
