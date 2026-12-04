@@ -1,0 +1,6 @@
+config/google_oauth.local.php
+.DS_Store
+uploads/ktm/*
+!uploads/ktm/.gitkeep
+uploads/transkrip/*
+!uploads/transkrip/.gitkeep
