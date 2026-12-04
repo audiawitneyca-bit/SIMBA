@@ -90,6 +90,7 @@ CREATE TABLE `users` (
   `nama_lengkap` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `google_id` varchar(100) DEFAULT NULL,
   `role` enum('pendaftar','admin') DEFAULT 'pendaftar',
   `nim` varchar(30) DEFAULT NULL,
   `jenjang` varchar(20) DEFAULT NULL,
@@ -102,9 +103,9 @@ CREATE TABLE `users` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id_user`, `nama_lengkap`, `email`, `password`, `role`, `nim`, `jenjang`, `jurusan`, `ipk`, `created_at`) VALUES
-(1, 'Grace Josephine', 'gracejo@gmail.com', '$2y$10$gaJuK/cjqvUA.pJaRaxFy.le8B0AvN6Q6BmiOGt332cWEoEPAnjda', 'pendaftar', NULL, NULL, NULL, NULL, '2026-11-22 17:03:31'),
-(2, 'Admin SIMBA', 'admin@simba.com', '$2y$10$abbgpx/j.yTyubiT9gcr/.G9t0yofF3Dxr2qYabo7DAhybvLeUkkK', 'admin', NULL, NULL, NULL, NULL, '2026-11-22 17:26:45');
+INSERT INTO `users` (`id_user`, `nama_lengkap`, `email`, `password`, `google_id`, `role`, `nim`, `jenjang`, `jurusan`, `ipk`, `created_at`) VALUES
+(1, 'Grace Josephine', 'gracejo@gmail.com', '$2y$10$gaJuK/cjqvUA.pJaRaxFy.le8B0AvN6Q6BmiOGt332cWEoEPAnjda', NULL, 'pendaftar', NULL, NULL, NULL, NULL, '2026-11-22 17:03:31'),
+(2, 'Admin SIMBA', 'admin@simba.com', '$2y$10$abbgpx/j.yTyubiT9gcr/.G9t0yofF3Dxr2qYabo7DAhybvLeUkkK', NULL, 'admin', NULL, NULL, NULL, NULL, '2026-11-22 17:26:45');
 
 --
 -- Indexes for dumped tables
