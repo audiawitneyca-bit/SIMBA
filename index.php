@@ -1,12 +1,17 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once 'config/koneksi.php';
-$query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC");
+$query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa ASC");
 $daftar_beasiswa = [];
 if ($query_beasiswa) {
     while ($row = mysqli_fetch_assoc($query_beasiswa)) {
         $daftar_beasiswa[] = $row;
     }
 }
+$logged_in = isset($_SESSION['id_user']);
+$dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dashboard_admin.php' : 'pages/dashboard_pendaftar.php';
 ?>
 
 <!DOCTYPE html>
@@ -42,8 +47,12 @@ if ($query_beasiswa) {
             </nav>
 
             <div class="nav-actions">
-                <a href="pages/login.php" class="btn btn-ghost">Masuk</a>
-                <a href="pages/register.php" class="btn btn-orange">Daftar Sekarang</a>
+                <?php if ($logged_in): ?>
+                    <a href="<?= $dash_url ?>" class="btn btn-orange">Buka Dasbor</a>
+                <?php else: ?>
+                    <a href="pages/login.php" class="btn btn-ghost">Masuk</a>
+                    <a href="pages/register.php" class="btn btn-orange">Daftar Sekarang</a>
+                <?php endif; ?>
                 <button class="menu-toggle" id="menuToggle" aria-label="Menu">
                     <i class="ri-menu-3-line"></i>
                 </button>
@@ -188,10 +197,11 @@ if ($query_beasiswa) {
                             <p><?= htmlspecialchars($b['deskripsi']) ?></p>
 
                             <ul class="card-criteria">
+                                <li><i class="ri-building-2-fill"></i> <?= htmlspecialchars($b['penyelenggara'] ?? 'SIMBA Foundation') ?></li>
+                                <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
                                 <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
-                                <li><i class="ri-shield-check-fill"></i> Seleksi Transparan & Paperless</li>
                             </ul>
-                            <a href="pages/register.php" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
+                            <a href="<?= $logged_in ? $dash_url : 'pages/register.php' ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>

@@ -84,6 +84,14 @@ if (isset($_SESSION['id_user'])) {
                     </div>
 
                     <div class="form-group">
+                        <label for="nim">NIM (Nomor Induk Mahasiswa)</label>
+                        <div class="input-wrapper">
+                            <i class="ri-id-card-line input-icon"></i>
+                            <input type="text" id="nim" name="nim" placeholder="Contoh: 24.N1.0001 (opsional)">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
                         <label for="email">Alamat Email Aktif</label>
                         <div class="input-wrapper">
                             <i class="ri-mail-line input-icon"></i>
