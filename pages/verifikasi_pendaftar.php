@@ -1,11 +1,14 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     header("Location: login.php");
     exit;
 }
+
+simba_ensure_verifikasi_schema($conn);
 
 // Tandai semua pendaftar saat ini sudah dilihat oleh admin sehingga badge merah hilang
 $q_max = mysqli_query($conn, "SELECT MAX(id_pendaftaran) AS max_id FROM pendaftaran");
@@ -19,6 +22,38 @@ $pendaftar = mysqli_query($conn, "
     JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
     ORDER BY p.id_pendaftaran DESC
 ");
+
+$list_pendaftar  = [];
+$opsi_beasiswa   = [];
+$cnt_screening   = 0;
+$cnt_lanjutan    = 0;
+$cnt_revisi      = 0;
+$cnt_selesai     = 0;
+
+if ($pendaftar) {
+    while ($r = mysqli_fetch_assoc($pendaftar)) {
+        $list_pendaftar[] = $r;
+        $nama_b = trim($r['nama_beasiswa'] ?? '');
+        if ($nama_b !== '' && !in_array($nama_b, $opsi_beasiswa, true)) {
+            $opsi_beasiswa[] = $nama_b;
+        }
+        $st_r = strtolower($r['status'] ?? 'menunggu');
+        $th_r = simba_normalize_tahap($r['tahap_verifikasi'] ?? null, $st_r);
+        if ($st_r === 'revisi') {
+            $cnt_revisi++;
+        } elseif ($st_r === 'diterima' || $st_r === 'ditolak') {
+            $cnt_selesai++;
+        } elseif ($th_r === 'screening' || $th_r === 'pendaftaran') {
+            $cnt_screening++;
+        } else {
+            $cnt_lanjutan++;
+        }
+    }
+}
+
+$tahap_list  = simba_get_tahap_list();
+$css_style_v = @filemtime('../assets/css/style.css') ?: time();
+$css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -31,8 +66,8 @@ $pendaftar = mysqli_query($conn, "
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=<?= $css_style_v ?>">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= $css_dash_v ?>">
 </head>
 <body class="dash-body" id="dashBody">
 
@@ -109,16 +144,61 @@ $pendaftar = mysqli_query($conn, "
                 </div>
             <?php endif; ?>
 
+            <!-- Ringkasan Tahapan Verifikasi -->
+            <section class="summary-grid-four">
+                <div class="summary-card-compact">
+                    <div class="summary-icon icon-purple"><i class="ri-file-search-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Screening Berkas</span>
+                        <h3><?= $cnt_screening ?></h3>
+                    </div>
+                </div>
+                <div class="summary-card-compact">
+                    <div class="summary-icon" style="background:#e0f2fe; color:#0284c7;"><i class="ri-scales-3-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Verifikasi / Seleksi</span>
+                        <h3><?= $cnt_lanjutan ?></h3>
+                    </div>
+                </div>
+                <div class="summary-card-compact">
+                    <div class="summary-icon icon-orange"><i class="ri-edit-circle-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Perlu Revisi</span>
+                        <h3><?= $cnt_revisi ?></h3>
+                    </div>
+                </div>
+                <div class="summary-card-compact">
+                    <div class="summary-icon icon-green"><i class="ri-megaphone-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Pengumuman Akhir</span>
+                        <h3><?= $cnt_selesai ?></h3>
+                    </div>
+                </div>
+            </section>
+
             <section class="dash-section">
                 <div class="section-bar">
                     <div>
-                        <h2><i class="ri-user-search-fill"></i> Daftar Pengajuan Masuk</h2>
-                        <p>Periksa kelengkapan berkas mahasiswa lalu klik <strong>Verifikasi</strong> atau tombol keputusan cepat.</p>
+                        <h2><i class="ri-user-search-fill"></i> Daftar Pengajuan & Screening Berkas</h2>
+                        <p>Klik <strong>Screening Berkas</strong> untuk meninjau dokumen KTM & Transkrip secara langsung serta mengatur tahapan verifikasi.</p>
                     </div>
                     <div class="filter-controls">
+                        <select id="filterBeasiswa" class="filter-select" aria-label="Filter Program Beasiswa">
+                            <option value="">Semua Beasiswa</option>
+                            <?php foreach ($opsi_beasiswa as $ob): ?>
+                                <option value="<?= htmlspecialchars(strtolower($ob), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($ob) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select id="filterTahap" class="filter-select" aria-label="Filter Tahap Verifikasi">
+                            <option value="">Semua Tahap</option>
+                            <option value="screening">Tahap 2: Screening Berkas</option>
+                            <option value="verifikasi_akademik">Tahap 3: Verifikasi Akademik</option>
+                            <option value="seleksi_akhir">Tahap 4: Seleksi Akhir</option>
+                            <option value="pengumuman">Tahap 5: Pengumuman</option>
+                        </select>
                         <select id="filterStatus" class="filter-select" aria-label="Filter Status">
                             <option value="">Semua Status</option>
-                            <option value="menunggu">Menunggu</option>
+                            <option value="menunggu">Menunggu / Proses</option>
                             <option value="revisi">Revisi</option>
                             <option value="diterima">Diterima</option>
                             <option value="ditolak">Ditolak</option>
@@ -131,7 +211,7 @@ $pendaftar = mysqli_query($conn, "
                 </div>
 
                 <div class="table-card">
-                    <?php if ($pendaftar && mysqli_num_rows($pendaftar) > 0): ?>
+                    <?php if (count($list_pendaftar) > 0): ?>
                         <div class="table-responsive">
                             <table class="modern-table" id="pendaftarTable">
                                 <thead>
@@ -139,25 +219,35 @@ $pendaftar = mysqli_query($conn, "
                                         <th>No</th>
                                         <th>Mahasiswa</th>
                                         <th>Program & Alasan</th>
-                                        <th>IPK & Berkas</th>
-                                        <th>Status & Catatan</th>
-                                        <th>Keputusan Verifikasi</th>
+                                        <th>IPK & Screening Berkas</th>
+                                        <th>Tahap Verifikasi & Status</th>
+                                        <th>Tindakan Screening</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php $no = 1; while ($row = mysqli_fetch_assoc($pendaftar)):
+                                    <?php $no = 1; foreach ($list_pendaftar as $row):
                                         $st = strtolower($row['status'] ?? 'menunggu');
+                                        $tahap_key   = simba_normalize_tahap($row['tahap_verifikasi'] ?? null, $st);
+                                        $tahap_order = simba_get_tahap_order($tahap_key);
+                                        $tahap_label = simba_get_tahap_label($tahap_key);
+                                        $ktm_meta    = simba_doc_status_meta($row['status_ktm'] ?? 'menunggu');
+                                        $trans_meta  = simba_doc_status_meta($row['status_transkrip'] ?? 'menunggu');
+
                                         $badge_class = 'badge-pending';
                                         $badge_icon  = 'ri-time-line';
+                                        $dot_mod     = '';
                                         if (str_contains($st, 'terima') || str_contains($st, 'lolos')) {
                                             $badge_class = 'badge-approved';
                                             $badge_icon  = 'ri-checkbox-circle-line';
+                                            $dot_mod     = 'dot-approved';
                                         } elseif (str_contains($st, 'revisi')) {
                                             $badge_class = 'badge-revisi';
                                             $badge_icon  = 'ri-edit-circle-line';
+                                            $dot_mod     = 'dot-revisi';
                                         } elseif (str_contains($st, 'tolak') || str_contains($st, 'gagal')) {
                                             $badge_class = 'badge-rejected';
                                             $badge_icon  = 'ri-close-circle-line';
+                                            $dot_mod     = 'dot-rejected';
                                         }
                                         $search_blob = strtolower(trim(
                                             ($row['nama_lengkap'] ?? '') . ' ' .
@@ -169,7 +259,9 @@ $pendaftar = mysqli_query($conn, "
                                     ?>
                                     <tr class="pendaftar-row"
                                         data-search="<?= htmlspecialchars($search_blob, ENT_QUOTES, 'UTF-8') ?>"
-                                        data-status="<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>">
+                                        data-status="<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-tahap="<?= htmlspecialchars($tahap_key, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-beasiswa="<?= htmlspecialchars(strtolower(trim($row['nama_beasiswa'] ?? '')), ENT_QUOTES, 'UTF-8') ?>">
                                         <td><?= $no++ ?></td>
                                         <td>
                                             <strong><?= htmlspecialchars($row['nama_lengkap']) ?></strong><br>
@@ -187,10 +279,10 @@ $pendaftar = mysqli_query($conn, "
                                                 </div>
                                             <?php endif; ?>
                                         </td>
-                                        <td style="max-width: 260px;">
+                                        <td style="max-width: 240px;">
                                             <strong><?= htmlspecialchars($row['nama_beasiswa']) ?></strong>
                                             <?php if (!empty($row['alasan_mendaftar'])): ?>
-                                                <p style="font-size: 0.82rem; color: var(--text-muted); margin-top:4px; line-height:1.45;">
+                                                <p style="font-size: 0.81rem; color: var(--text-muted); margin-top:4px; line-height:1.45;">
                                                     <?= nl2br(htmlspecialchars($row['alasan_mendaftar'])) ?>
                                                 </p>
                                             <?php endif; ?>
@@ -203,27 +295,38 @@ $pendaftar = mysqli_query($conn, "
                                                     <span class="ipk-tag">-</span>
                                                 <?php endif; ?>
                                             </div>
-                                            <div class="doc-links">
+                                            <div class="doc-links" style="flex-direction:column; align-items:flex-start; gap:5px;">
                                                 <?php if (!empty($row['file_ktm'])): ?>
                                                     <a href="../<?= htmlspecialchars($row['file_ktm']) ?>" target="_blank" class="doc-link">
-                                                        <i class="ri-id-card-line"></i> KTM
+                                                        <i class="ri-id-card-line"></i> KTM • <span style="opacity:0.85;"><?= htmlspecialchars($ktm_meta['short']) ?></span>
                                                     </a>
+                                                <?php else: ?>
+                                                    <span style="font-size:0.75rem; color:#9f92b0;">KTM: Belum ada</span>
                                                 <?php endif; ?>
                                                 <?php if (!empty($row['file_transkrip'])): ?>
                                                     <a href="../<?= htmlspecialchars($row['file_transkrip']) ?>" target="_blank" class="doc-link">
-                                                        <i class="ri-file-text-line"></i> Transkrip
+                                                        <i class="ri-file-text-line"></i> Transkrip • <span style="opacity:0.85;"><?= htmlspecialchars($trans_meta['short']) ?></span>
                                                     </a>
-                                                <?php endif; ?>
-                                                <?php if (empty($row['file_ktm']) && empty($row['file_transkrip'])): ?>
-                                                    <span style="font-size:0.78rem; color:#9f92b0;">Belum ada lampiran</span>
+                                                <?php else: ?>
+                                                    <span style="font-size:0.75rem; color:#9f92b0;">Transkrip: Belum ada</span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="status-badge <?= $badge_class ?>">
-                                                <i class="<?= $badge_icon ?>"></i>
-                                                <?= htmlspecialchars(ucfirst($row['status'] ?? 'Menunggu')) ?>
-                                            </span>
+                                            <div class="mini-stage-pill">
+                                                <i class="ri-flag-2-line"></i> Tahap <?= $tahap_order ?>/5 • <?= htmlspecialchars($tahap_label) ?>
+                                            </div>
+                                            <div style="margin-bottom:5px;">
+                                                <span class="status-badge <?= $badge_class ?>">
+                                                    <i class="<?= $badge_icon ?>"></i>
+                                                    <?= htmlspecialchars(ucfirst($row['status'] ?? 'Menunggu')) ?>
+                                                </span>
+                                            </div>
+                                            <div class="mini-stage-dots" title="Tahap <?= $tahap_order ?> dari 5">
+                                                <?php for ($i = 1; $i <= 5; $i++): ?>
+                                                    <span class="<?= $i <= $tahap_order ? 'filled ' . $dot_mod : '' ?>"></span>
+                                                <?php endfor; ?>
+                                            </div>
                                             <?php if (!empty($row['catatan_admin'])): ?>
                                                 <div class="catatan-box">
                                                     <strong>Catatan:</strong> <?= htmlspecialchars($row['catatan_admin']) ?>
@@ -231,29 +334,36 @@ $pendaftar = mysqli_query($conn, "
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                                <button type="button"
-                                                        class="status-badge badge-revisi open-verif-modal"
-                                                        style="border:none; cursor:pointer;"
-                                                        data-id="<?= (int)$row['id_pendaftaran'] ?>"
-                                                        data-nama="<?= htmlspecialchars($row['nama_lengkap'], ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-beasiswa="<?= htmlspecialchars($row['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-status="<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-catatan="<?= htmlspecialchars($row['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                                    <i class="ri-shield-check-line"></i> Verifikasi & Catatan
-                                                </button>
-                                                <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=diterima"
-                                                   class="status-badge badge-approved" style="text-decoration: none;" title="Terima langsung">
-                                                    <i class="ri-check-line"></i> Terima
+                                            <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+                                                <a href="screening_berkas.php?id=<?= (int)$row['id_pendaftaran'] ?>"
+                                                   class="btn btn-orange" style="padding: 7px 14px; font-size: 0.8rem; border-radius: 50px;">
+                                                    <i class="ri-file-search-line"></i> Screening Berkas
                                                 </a>
-                                                <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=ditolak"
-                                                   class="status-badge badge-rejected" style="text-decoration: none;" title="Tolak langsung">
-                                                    <i class="ri-close-line"></i> Tolak
-                                                </a>
+                                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                                    <button type="button"
+                                                            class="status-badge badge-revisi open-verif-modal"
+                                                            style="border:none; cursor:pointer;"
+                                                            data-id="<?= (int)$row['id_pendaftaran'] ?>"
+                                                            data-nama="<?= htmlspecialchars($row['nama_lengkap'], ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-beasiswa="<?= htmlspecialchars($row['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-status="<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-tahap="<?= htmlspecialchars($tahap_key, ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-catatan="<?= htmlspecialchars($row['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="ri-edit-2-line"></i> Ubah Cepat
+                                                    </button>
+                                                    <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=diterima"
+                                                       class="status-badge badge-approved" style="text-decoration: none;" title="Terima langsung">
+                                                        <i class="ri-check-line"></i> Terima
+                                                    </a>
+                                                    <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=ditolak"
+                                                       class="status-badge badge-rejected" style="text-decoration: none;" title="Tolak langsung">
+                                                        <i class="ri-close-line"></i> Tolak
+                                                    </a>
+                                                </div>
                                             </div>
                                         </td>
                                     </tr>
-                                    <?php endwhile; ?>
+                                    <?php endforeach; ?>
                                 </tbody>
                             </table>
                         </div>
@@ -282,12 +392,22 @@ $pendaftar = mysqli_query($conn, "
                 <input type="hidden" name="id_pendaftaran" id="verifIdPendaftaran">
 
                 <div class="dash-form-group">
+                    <label for="verifTahap">Tahap Verifikasi</label>
+                    <select name="tahap_verifikasi" id="verifTahap" class="dash-select" required>
+                        <option value="screening">Tahap 2: Screening Berkas</option>
+                        <option value="verifikasi_akademik">Tahap 3: Verifikasi Akademik</option>
+                        <option value="seleksi_akhir">Tahap 4: Seleksi Akhir</option>
+                        <option value="pengumuman">Tahap 5: Pengumuman</option>
+                    </select>
+                </div>
+
+                <div class="dash-form-group">
                     <label for="verifStatus">Status Keputusan Seleksi</label>
                     <select name="status" id="verifStatus" class="dash-select" required>
-                        <option value="diterima">Diterima (Lolos Seleksi)</option>
+                        <option value="menunggu">Menunggu / Dalam Proses</option>
                         <option value="revisi">Revisi (Perlu Perbaikan Berkas)</option>
+                        <option value="diterima">Diterima (Lolos Seleksi)</option>
                         <option value="ditolak">Ditolak (Tidak Lolos)</option>
-                        <option value="menunggu">Menunggu Verifikasi</option>
                     </select>
                 </div>
 
@@ -331,24 +451,34 @@ $pendaftar = mysqli_query($conn, "
             mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
         }
 
-        // Filter Search & Status Pendaftar
-        const searchInput = document.getElementById('searchPendaftar');
-        const filterStatus = document.getElementById('filterStatus');
+        // Filter Search, Program Beasiswa, Tahap & Status Pendaftar
+        const searchInput    = document.getElementById('searchPendaftar');
+        const filterBeasiswa = document.getElementById('filterBeasiswa');
+        const filterStatus   = document.getElementById('filterStatus');
+        const filterTahap    = document.getElementById('filterTahap');
         const rows = document.querySelectorAll('.pendaftar-row');
 
         function applyPendaftarFilters() {
             const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
+            const fb = filterBeasiswa ? filterBeasiswa.value.toLowerCase().trim() : '';
             const st = filterStatus ? filterStatus.value.toLowerCase().trim() : '';
+            const th = filterTahap ? filterTahap.value.toLowerCase().trim() : '';
             rows.forEach(row => {
-                const matchText = row.getAttribute('data-search').includes(kw);
-                const rowStatus = row.getAttribute('data-status');
-                const matchStatus = !st || rowStatus === st;
-                row.style.display = (matchText && matchStatus) ? '' : 'none';
+                const matchText     = row.getAttribute('data-search').includes(kw);
+                const rowBeasiswa   = row.getAttribute('data-beasiswa') || '';
+                const rowStatus     = row.getAttribute('data-status');
+                const rowTahap      = row.getAttribute('data-tahap');
+                const matchBeasiswa = !fb || rowBeasiswa === fb;
+                const matchStatus   = !st || rowStatus === st;
+                const matchTahap    = !th || rowTahap === th;
+                row.style.display   = (matchText && matchBeasiswa && matchStatus && matchTahap) ? '' : 'none';
             });
         }
 
         if (searchInput) searchInput.addEventListener('input', applyPendaftarFilters);
+        if (filterBeasiswa) filterBeasiswa.addEventListener('change', applyPendaftarFilters);
         if (filterStatus) filterStatus.addEventListener('change', applyPendaftarFilters);
+        if (filterTahap) filterTahap.addEventListener('change', applyPendaftarFilters);
 
         // Modal Verifikasi Admin
         const verifModal = document.getElementById('verifModal');
@@ -364,12 +494,26 @@ $pendaftar = mysqli_query($conn, "
                 if (['diterima', 'revisi', 'ditolak', 'menunggu'].includes(btn.dataset.status)) {
                     selectEl.value = btn.dataset.status;
                 } else {
-                    selectEl.value = 'diterima';
+                    selectEl.value = 'menunggu';
+                }
+                const tahapEl = document.getElementById('verifTahap');
+                if (tahapEl && ['screening', 'verifikasi_akademik', 'seleksi_akhir', 'pengumuman'].includes(btn.dataset.tahap)) {
+                    tahapEl.value = btn.dataset.tahap;
                 }
                 document.getElementById('verifCatatan').value = btn.dataset.catatan || '';
                 verifModal.classList.add('show');
             });
         });
+
+        const verifStatusEl = document.getElementById('verifStatus');
+        const verifTahapEl  = document.getElementById('verifTahap');
+        if (verifStatusEl && verifTahapEl) {
+            verifStatusEl.addEventListener('change', () => {
+                if (verifStatusEl.value === 'diterima' || verifStatusEl.value === 'ditolak') {
+                    verifTahapEl.value = 'pengumuman';
+                }
+            });
+        }
 
         [closeVerifModal, cancelVerifModal].forEach(el => {
             if (el) el.addEventListener('click', () => verifModal.classList.remove('show'));

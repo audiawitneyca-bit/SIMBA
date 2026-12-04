@@ -1,11 +1,14 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'pendaftar') {
     header("Location: ../pages/login.php");
     exit;
 }
+
+simba_ensure_verifikasi_schema($conn);
 
 /**
  * Validasi dan simpan dokumen syarat (KTM / Transkrip) dengan batas maksimal 2MB.
@@ -76,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Mode 1: Kirim ulang / Perbaikan Berkas (Revisi)
     if ($revisi_id > 0) {
-        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
+        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, status_ktm, status_transkrip, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
         mysqli_stmt_bind_param($q_old, "ii", $revisi_id, $id_user);
         mysqli_stmt_execute($q_old);
         $res_old = mysqli_stmt_get_result($q_old);
@@ -89,26 +92,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $up_ktm = simba_upload_dokumen('file_ktm', 'ktm', $id_user, 'KTM', false);
         if (!$up_ktm['ok']) {
-            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_ktm['error']));
+            header("Location: ../pages/monitoring_status.php?id=" . $revisi_id . "&error=" . urlencode($up_ktm['error']));
             exit;
         }
 
         $up_transkrip = simba_upload_dokumen('file_transkrip', 'transkrip', $id_user, 'Transkrip Nilai', false);
         if (!$up_transkrip['ok']) {
-            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_transkrip['error']));
+            header("Location: ../pages/monitoring_status.php?id=" . $revisi_id . "&error=" . urlencode($up_transkrip['error']));
             exit;
         }
 
         $new_ktm       = $up_ktm['path'] ?? $old['file_ktm'];
         $new_transkrip = $up_transkrip['path'] ?? $old['file_transkrip'];
 
-        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, status = 'menunggu' WHERE id_pendaftaran = ? AND id_user = ?");
-        mysqli_stmt_bind_param($upd, "dsssii", $ipk, $alasan_mendaftar, $new_ktm, $new_transkrip, $revisi_id, $id_user);
+        // Reset status screening dokumen yang diunggah ulang atau sebelumnya perlu revisi/tidak valid
+        $new_status_ktm = ($up_ktm['path'] !== null || in_array(strtolower($old['status_ktm'] ?? ''), ['revisi', 'tidak_valid'], true))
+            ? 'menunggu'
+            : ($old['status_ktm'] ?? 'menunggu');
+        $new_status_transkrip = ($up_transkrip['path'] !== null || in_array(strtolower($old['status_transkrip'] ?? ''), ['revisi', 'tidak_valid'], true))
+            ? 'menunggu'
+            : ($old['status_transkrip'] ?? 'menunggu');
+
+        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, status_ktm = ?, status_transkrip = ?, status = 'menunggu', tahap_verifikasi = 'screening' WHERE id_pendaftaran = ? AND id_user = ?");
+        mysqli_stmt_bind_param($upd, "dsssssii", $ipk, $alasan_mendaftar, $new_ktm, $new_transkrip, $new_status_ktm, $new_status_transkrip, $revisi_id, $id_user);
 
         if (mysqli_stmt_execute($upd)) {
-            header("Location: ../pages/dashboard_pendaftar.php?success=" . urlencode("Perbaikan berkas berhasil dikirim dan menunggu verifikasi ulang."));
+            header("Location: ../pages/monitoring_status.php?id=" . $revisi_id . "&sukses=revisi");
         } else {
-            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Gagal mengirim perbaikan berkas."));
+            header("Location: ../pages/monitoring_status.php?id=" . $revisi_id . "&error=" . urlencode("Gagal mengirim perbaikan berkas."));
         }
         exit;
     }
@@ -176,12 +187,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $path_ktm       = $up_ktm['path'];
     $path_transkrip = $up_transkrip['path'];
 
-    // Simpan pendaftaran dengan status awal 'menunggu'
-    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, alasan_mendaftar, file_ktm, file_transkrip, status) VALUES (?, ?, ?, ?, ?, ?, 'menunggu')");
+    // Simpan pendaftaran dengan status awal 'menunggu' dan tahap awal 'screening'
+    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, alasan_mendaftar, file_ktm, file_transkrip, status_ktm, status_transkrip, status, tahap_verifikasi) VALUES (?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu', 'menunggu', 'screening')");
     mysqli_stmt_bind_param($stmt, "iidsss", $id_user, $id_beasiswa, $ipk, $alasan_mendaftar, $path_ktm, $path_transkrip);
 
     if (mysqli_stmt_execute($stmt)) {
-        header("Location: ../pages/dashboard_pendaftar.php?success=" . urlencode("Pendaftaran dan berkas syarat berhasil dikirim!"));
+        $new_id = mysqli_insert_id($conn);
+        header("Location: ../pages/monitoring_status.php?id=" . $new_id . "&sukses=1");
     } else {
         header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Gagal mengirim pendaftaran"));
     }

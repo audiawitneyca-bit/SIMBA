@@ -20,6 +20,8 @@ $data_beasiswa = mysqli_query($conn, "
 $last_seen_id   = $_SESSION['last_seen_pendaftar_id'] ?? 0;
 $q_notif        = mysqli_query($conn, "SELECT COUNT(*) AS baru FROM pendaftaran WHERE (LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%') AND id_pendaftaran > $last_seen_id");
 $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
+$css_style_v    = @filemtime('../assets/css/style.css') ?: time();
+$css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -32,8 +34,8 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=<?= $css_style_v ?>">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= $css_dash_v ?>">
 </head>
 <body class="dash-body" id="dashBody">
 

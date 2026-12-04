@@ -1,11 +1,14 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'pendaftar') {
     header("Location: login.php");
     exit;
 }
+
+simba_ensure_verifikasi_schema($conn);
 
 $id_user = (int) $_SESSION['id_user'];
 
@@ -74,6 +77,8 @@ if ($riwayat) {
 }
 
 $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang']) && !empty($profil_user['jurusan']);
+$css_style_v    = @filemtime('../assets/css/style.css') ?: time();
+$css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -86,8 +91,8 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=<?= $css_style_v ?>">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= $css_dash_v ?>">
 </head>
 <body class="dash-body" id="dashBody">
 
@@ -113,12 +118,16 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                 <i class="ri-graduation-cap-line"></i>
                 <span class="sidebar-text">Eksplorasi Beasiswa</span>
             </a>
-            <a href="#status-pendaftaran" class="menu-item" title="Status Lamaran">
-                <i class="ri-file-list-3-line"></i>
-                <span class="sidebar-text">Status Lamaran</span>
+            <a href="monitoring_status.php" class="menu-item" title="Monitoring Status Proses">
+                <i class="ri-radar-line"></i>
+                <span class="sidebar-text">Monitoring Status</span>
                 <?php if ($total_revisi > 0): ?>
                     <span class="notif-badge" title="Ada berkas perlu revisi"><?= $total_revisi ?></span>
                 <?php endif; ?>
+            </a>
+            <a href="#status-pendaftaran" class="menu-item" title="Status Lamaran">
+                <i class="ri-file-list-3-line"></i>
+                <span class="sidebar-text">Status Lamaran</span>
             </a>
 
             <span class="menu-label sidebar-text mt-section">AKUN & PROFIL</span>
@@ -352,7 +361,7 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                                         <th>Program Beasiswa</th>
                                         <th>IPK & Alasan</th>
                                         <th>Berkas Syarat</th>
-                                        <th>Status & Catatan Admin</th>
+                                        <th>Tahap & Status</th>
                                         <th>Tindakan</th>
                                     </tr>
                                 </thead>
@@ -406,10 +415,29 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="status-badge <?= $badge_class ?>">
-                                                <i class="<?= $badge_icon ?>"></i>
-                                                <?= htmlspecialchars(ucfirst($r['status'])) ?>
-                                            </span>
+                                            <?php
+                                                $tahap_r       = simba_normalize_tahap($r['tahap_verifikasi'] ?? null, $r['status'] ?? 'menunggu');
+                                                $tahap_order_r = simba_get_tahap_order($tahap_r);
+                                                $tahap_label_r = simba_get_tahap_label($tahap_r);
+                                                $dot_mod_r     = '';
+                                                if ($status_raw === 'diterima') $dot_mod_r = 'dot-approved';
+                                                elseif ($status_raw === 'revisi') $dot_mod_r = 'dot-revisi';
+                                                elseif ($status_raw === 'ditolak') $dot_mod_r = 'dot-rejected';
+                                            ?>
+                                            <div class="mini-stage-pill">
+                                                <i class="ri-flag-2-line"></i> Tahap <?= $tahap_order_r ?>/5 • <?= htmlspecialchars($tahap_label_r) ?>
+                                            </div>
+                                            <div style="margin-bottom:6px;">
+                                                <span class="status-badge <?= $badge_class ?>">
+                                                    <i class="<?= $badge_icon ?>"></i>
+                                                    <?= htmlspecialchars(ucfirst($r['status'])) ?>
+                                                </span>
+                                            </div>
+                                            <div class="mini-stage-dots" title="Progres tahap verifikasi <?= $tahap_order_r ?> dari 5">
+                                                <?php for ($i = 1; $i <= 5; $i++): ?>
+                                                    <span class="<?= $i <= $tahap_order_r ? 'filled ' . $dot_mod_r : '' ?>"></span>
+                                                <?php endfor; ?>
+                                            </div>
                                             <?php if (!empty($r['catatan_admin'])): ?>
                                                 <div class="catatan-box">
                                                     <strong>Catatan Admin:</strong> <?= htmlspecialchars($r['catatan_admin']) ?>
@@ -417,22 +445,28 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($status_raw === 'revisi'): ?>
-                                                <button type="button"
-                                                        class="status-badge badge-revisi open-revisi-modal"
-                                                        style="border:none; cursor:pointer;"
-                                                        data-id="<?= (int)$r['id_pendaftaran'] ?>"
-                                                        data-nama="<?= htmlspecialchars($r['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-ipk="<?= htmlspecialchars($r['ipk'], ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-alasan="<?= htmlspecialchars($r['alasan_mendaftar'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-catatan="<?= htmlspecialchars($r['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                                    <i class="ri-upload-2-line"></i> Perbaiki Berkas
-                                                </button>
-                                            <?php else: ?>
-                                                <span style="font-size:0.8rem; color:var(--text-muted);">
-                                                    <?= !empty($r['tanggal_daftar']) ? date('d M Y', strtotime($r['tanggal_daftar'])) : '-' ?>
-                                                </span>
-                                            <?php endif; ?>
+                                            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+                                                <a href="monitoring_status.php?id=<?= (int)$r['id_pendaftaran'] ?>"
+                                                   class="doc-link" style="padding: 6px 12px; font-size:0.8rem;">
+                                                    <i class="ri-radar-line"></i> Pantau Proses
+                                                </a>
+                                                <?php if ($status_raw === 'revisi'): ?>
+                                                    <button type="button"
+                                                            class="status-badge badge-revisi open-revisi-modal"
+                                                            style="border:none; cursor:pointer;"
+                                                            data-id="<?= (int)$r['id_pendaftaran'] ?>"
+                                                            data-nama="<?= htmlspecialchars($r['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-ipk="<?= htmlspecialchars($r['ipk'], ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-alasan="<?= htmlspecialchars($r['alasan_mendaftar'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                                            data-catatan="<?= htmlspecialchars($r['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="ri-upload-2-line"></i> Perbaiki Berkas
+                                                    </button>
+                                                <?php else: ?>
+                                                    <span style="font-size:0.78rem; color:var(--text-muted);">
+                                                        <?= !empty($r['tanggal_daftar']) ? date('d M Y', strtotime($r['tanggal_daftar'])) : '-' ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
@@ -481,11 +515,13 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                         <label for="applyKtm">Upload KTM (Kartu Tanda Mahasiswa)</label>
                         <input type="file" id="applyKtm" name="file_ktm" accept=".pdf,.jpg,.jpeg,.png" class="dash-input" required>
                         <span class="file-hint">Format PDF/JPG/PNG, maks 2 MB.</span>
+                        <div class="file-preview-chip" id="previewApplyKtm"></div>
                     </div>
                     <div class="dash-form-group">
                         <label for="applyTranskrip">Upload Transkrip Nilai Terakhir</label>
                         <input type="file" id="applyTranskrip" name="file_transkrip" accept=".pdf,.jpg,.jpeg,.png" class="dash-input" required>
                         <span class="file-hint">Format PDF/JPG/PNG, maks 2 MB.</span>
+                        <div class="file-preview-chip" id="previewApplyTranskrip"></div>
                     </div>
                 </div>
 
@@ -527,11 +563,13 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
                         <label for="revisiKtm">Ganti File KTM (Opsional)</label>
                         <input type="file" id="revisiKtm" name="file_ktm" accept=".pdf,.jpg,.jpeg,.png" class="dash-input">
                         <span class="file-hint">Kosongkan jika tidak mengubah KTM.</span>
+                        <div class="file-preview-chip" id="previewRevisiKtm"></div>
                     </div>
                     <div class="dash-form-group">
                         <label for="revisiTranskrip">Ganti Transkrip Nilai (Opsional)</label>
                         <input type="file" id="revisiTranskrip" name="file_transkrip" accept=".pdf,.jpg,.jpeg,.png" class="dash-input">
                         <span class="file-hint">Kosongkan jika tidak mengubah Transkrip.</span>
+                        <div class="file-preview-chip" id="previewRevisiTranskrip"></div>
                     </div>
                 </div>
 
@@ -828,6 +866,45 @@ $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang'])
             photoInput.value = '';
             applyAvatar(null);
         });
+
+        // 8. Preview & Validasi Instan File Upload (KTM & Transkrip)
+        function bindDocPreview(inputId, previewId) {
+            const input = document.getElementById(inputId);
+            const chip  = document.getElementById(previewId);
+            if (!input || !chip) return;
+
+            input.addEventListener('change', () => {
+                const file = input.files[0];
+                if (!file) {
+                    chip.classList.remove('show');
+                    chip.innerHTML = '';
+                    return;
+                }
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                const tooBig = file.size > 2 * 1024 * 1024;
+                const safeName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const sizeNote = tooBig
+                    ? '<strong style="color:#dc2626;">Ukuran melebihi 2 MB (' + sizeMb + ' MB)</strong>'
+                    : '<span>' + sizeMb + ' MB • Siap diunggah</span>';
+
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        chip.innerHTML = '<img src="' + ev.target.result + '" alt="Preview"><div><strong>' + safeName + '</strong><br>' + sizeNote + '</div>';
+                        chip.classList.add('show');
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    chip.innerHTML = '<i class="ri-file-pdf-2-fill"></i><div><strong>' + safeName + '</strong><br>' + sizeNote + '</div>';
+                    chip.classList.add('show');
+                }
+            });
+        }
+
+        bindDocPreview('applyKtm', 'previewApplyKtm');
+        bindDocPreview('applyTranskrip', 'previewApplyTranskrip');
+        bindDocPreview('revisiKtm', 'previewRevisiKtm');
+        bindDocPreview('revisiTranskrip', 'previewRevisiTranskrip');
     </script>
 </body>
 </html>
