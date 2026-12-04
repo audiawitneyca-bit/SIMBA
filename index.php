@@ -3,7 +3,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once 'config/koneksi.php';
+<<<<<<< HEAD
 $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa ASC");
+=======
+$query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC"); 
+>>>>>>> 88e382702d96199654f221ad9e1603c6a4cc4a12
 $daftar_beasiswa = [];
 if ($query_beasiswa) {
     while ($row = mysqli_fetch_assoc($query_beasiswa)) {
