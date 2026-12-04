@@ -8,19 +8,29 @@ if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
 }
 
 // Ringkasan angka panel admin
-$q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa");
+$q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status) = 'aktif' OR status IS NULL");
 $tot_beasiswa = mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0;
 
 $q_pendaftar   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran");
 $tot_pendaftar = mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0;
 
-$q_pending   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%'");
+$q_pending   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%' OR LOWER(status) = 'revisi'");
 $tot_pending = mysqli_fetch_assoc($q_pending)['total'] ?? 0;
 
 // Hitung pendaftar baru yang belum dilihat admin untuk badge notifikasi sidebar
 $last_seen_id   = $_SESSION['last_seen_pendaftar_id'] ?? 0;
 $q_notif        = mysqli_query($conn, "SELECT COUNT(*) AS baru FROM pendaftaran WHERE (LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%') AND id_pendaftaran > $last_seen_id");
 $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
+
+// Pengajuan terbaru masuk (5 terakhir) untuk pemantauan cepat admin
+$q_terbaru = mysqli_query($conn, "
+    SELECT p.id_pendaftaran, p.ipk, p.status, p.tanggal_daftar, u.nama_lengkap, b.nama_beasiswa
+    FROM pendaftaran p
+    JOIN users u ON p.id_user = u.id_user
+    JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
+    ORDER BY p.id_pendaftaran DESC
+    LIMIT 5
+");
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -99,6 +109,13 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
         </header>
 
         <div class="dash-content">
+            <?php if ($jml_notif_baru > 0): ?>
+                <div class="dash-alert alert-info">
+                    <i class="ri-notification-3-fill"></i>
+                    <span>Ada <strong><?= $jml_notif_baru ?></strong> pengajuan beasiswa baru menunggu tinjauan verifikasi. <a href="verifikasi_pendaftar.php" style="text-decoration:underline; font-weight:800;">Periksa sekarang &rarr;</a></span>
+                </div>
+            <?php endif; ?>
+
             <!-- Kartu Statistik Admin (3 Kolom Horizontal) -->
             <section class="summary-grid">
                 <div class="summary-card card-purple-grad">
@@ -120,7 +137,7 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
                 <div class="summary-card">
                     <div class="summary-icon icon-orange"><i class="ri-time-fill"></i></div>
                     <div>
-                        <span class="summary-label">Menunggu Verifikasi</span>
+                        <span class="summary-label">Menunggu / Revisi</span>
                         <h3><?= $tot_pending ?> Mahasiswa</h3>
                     </div>
                 </div>
@@ -142,7 +159,7 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
                             <span class="kuota-pill">Manajemen Program</span>
                         </div>
                         <h3>Kelola Data Beasiswa</h3>
-                        <p class="b-desc">Tambah program beasiswa baru, atur kuota penerima, tentukan tenggat pendaftaran (deadline), atau pilih program unggulan landing page.</p>
+                        <p class="b-desc">Tambah atau edit program beasiswa, atur kuota penerima, jenjang, deadline, atau pilih program unggulan landing page.</p>
                         <span class="btn btn-outline-purple w-100">Buka Kelola Beasiswa <i class="ri-arrow-right-line"></i></span>
                     </a>
 
@@ -152,9 +169,75 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
                             <span class="deadline-pill">Seleksi Berkas</span>
                         </div>
                         <h3>Verifikasi Pendaftaran Mahasiswa</h3>
-                        <p class="b-desc">Tinjau daftar mahasiswa yang melamar beserta nilai IPK-nya, lalu tetapkan status kelulusan (Diterima atau Ditolak).</p>
+                        <p class="b-desc">Tinjau berkas KTM, transkrip nilai, dan IPK pelamar, lalu tetapkan status (Diterima, Revisi, atau Ditolak) beserta catatan.</p>
                         <span class="btn btn-orange w-100">Buka Verifikasi Pendaftar <i class="ri-arrow-right-line"></i></span>
                     </a>
+                </div>
+            </section>
+
+            <!-- Pengajuan Terbaru Masuk -->
+            <section class="dash-section">
+                <div class="section-bar">
+                    <div>
+                        <h2><i class="ri-history-line"></i> Pengajuan Terbaru Masuk</h2>
+                        <p>5 pengajuan beasiswa paling baru dari mahasiswa pendaftar.</p>
+                    </div>
+                    <a href="verifikasi_pendaftar.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.85rem;">
+                        Lihat Semua <i class="ri-arrow-right-line"></i>
+                    </a>
+                </div>
+
+                <div class="table-card">
+                    <?php if ($q_terbaru && mysqli_num_rows($q_terbaru) > 0): ?>
+                        <div class="table-responsive">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mahasiswa</th>
+                                        <th>Program Beasiswa</th>
+                                        <th>IPK</th>
+                                        <th>Tanggal</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php while ($t = mysqli_fetch_assoc($q_terbaru)):
+                                        $st = strtolower($t['status'] ?? 'menunggu');
+                                        $badge_class = 'badge-pending';
+                                        $badge_icon  = 'ri-time-line';
+                                        if (str_contains($st, 'terima') || str_contains($st, 'lolos')) {
+                                            $badge_class = 'badge-approved';
+                                            $badge_icon  = 'ri-checkbox-circle-line';
+                                        } elseif (str_contains($st, 'revisi')) {
+                                            $badge_class = 'badge-revisi';
+                                            $badge_icon  = 'ri-edit-circle-line';
+                                        } elseif (str_contains($st, 'tolak') || str_contains($st, 'gagal')) {
+                                            $badge_class = 'badge-rejected';
+                                            $badge_icon  = 'ri-close-circle-line';
+                                        }
+                                    ?>
+                                    <tr>
+                                        <td><strong><?= htmlspecialchars($t['nama_lengkap']) ?></strong></td>
+                                        <td><?= htmlspecialchars($t['nama_beasiswa']) ?></td>
+                                        <td><span class="ipk-tag"><?= number_format((float)($t['ipk'] ?? 0), 2) ?></span></td>
+                                        <td style="font-size:0.84rem; color:var(--text-muted);"><?= !empty($t['tanggal_daftar']) ? date('d M Y', strtotime($t['tanggal_daftar'])) : '-' ?></td>
+                                        <td>
+                                            <span class="status-badge <?= $badge_class ?>">
+                                                <i class="<?= $badge_icon ?>"></i> <?= htmlspecialchars(ucfirst($t['status'] ?? 'Menunggu')) ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <?php endwhile; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php else: ?>
+                        <div class="empty-state">
+                            <i class="ri-inbox-line"></i>
+                            <h4>Belum Ada Pengajuan</h4>
+                            <p>Pengajuan beasiswa dari mahasiswa akan muncul di sini.</p>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </section>
         </div>

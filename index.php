@@ -1,12 +1,27 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once 'config/koneksi.php';
-$query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC");
+
 $daftar_beasiswa = [];
+try {
+    $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa ASC");
+    if (!$query_beasiswa) {
+        $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC");
+    }
+} catch (mysqli_sql_exception $e) {
+    $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC");
+}
+
 if ($query_beasiswa) {
     while ($row = mysqli_fetch_assoc($query_beasiswa)) {
         $daftar_beasiswa[] = $row;
     }
 }
+
+$logged_in = isset($_SESSION['id_user']);
+$dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dashboard_admin.php' : 'pages/dashboard_pendaftar.php';
 ?>
 
 <!DOCTYPE html>
@@ -42,8 +57,12 @@ if ($query_beasiswa) {
             </nav>
 
             <div class="nav-actions">
-                <a href="pages/login.php" class="btn btn-ghost">Masuk</a>
-                <a href="pages/register.php" class="btn btn-orange">Daftar Sekarang</a>
+                <?php if ($logged_in): ?>
+                    <a href="<?= $dash_url ?>" class="btn btn-orange">Buka Dasbor</a>
+                <?php else: ?>
+                    <a href="pages/login.php" class="btn btn-ghost">Masuk</a>
+                    <a href="pages/register.php" class="btn btn-orange">Daftar Sekarang</a>
+                <?php endif; ?>
                 <button class="menu-toggle" id="menuToggle" aria-label="Menu">
                     <i class="ri-menu-3-line"></i>
                 </button>
@@ -59,10 +78,9 @@ if ($query_beasiswa) {
         <div class="floating-orb orb-2"></div>
 
         <div class="container hero-grid">
-            <!-- Slot Foto / Ilustrasi Utama di Kiri (Sesuai Referensi Layout) -->
+            <!-- Slot Foto / Ilustrasi Utama di Kiri -->
             <div class="hero-visual reveal">
                 <div class="photo-frame main-hero-frame">
-                    <!-- GANTI src di bawah dengan foto mahasiswa/ilustrasi kamu di assets/img/ -->
                     <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=800&q=80" alt="Mahasiswa Penerima Beasiswa SIMBA">
                     <div class="floating-badge badge-top">
                         <i class="ri-shield-check-fill"></i>
@@ -142,11 +160,9 @@ if ($query_beasiswa) {
             <div class="about-visual reveal">
                 <div class="photo-collage">
                     <div class="collage-main">
-                        <!-- GANTI src dengan foto kampus/kegiatan mahasiswa -->
                         <img src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=700&q=80" alt="Wisuda dan Prestasi Mahasiswa">
                     </div>
                     <div class="collage-sub">
-                        <!-- GANTI src dengan foto diskusi/belajar -->
                         <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=500&q=80" alt="Kolaborasi Mahasiswa">
                     </div>
                 </div>
@@ -163,7 +179,6 @@ if ($query_beasiswa) {
                 <p>Pilih kategori beasiswa yang paling sesuai dengan potensi, latar belakang, dan target akademikmu.</p>
             </div>
 
-            <!-- Kartu Pilihan Beasiswa (Highlight Card Tengah ala Referensi) -->
             <!-- Kartu Pilihan Beasiswa (Dinamis dari Database Admin, Tanpa Kuota) -->
             <div class="program-cards-grid">
                 <?php if (count($daftar_beasiswa) > 0): ?>
@@ -188,10 +203,11 @@ if ($query_beasiswa) {
                             <p><?= htmlspecialchars($b['deskripsi']) ?></p>
 
                             <ul class="card-criteria">
+                                <li><i class="ri-building-2-fill"></i> <?= htmlspecialchars($b['penyelenggara'] ?? 'SIMBA Foundation') ?></li>
+                                <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
                                 <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
-                                <li><i class="ri-shield-check-fill"></i> Seleksi Transparan & Paperless</li>
                             </ul>
-                            <a href="pages/register.php" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
+                            <a href="<?= $logged_in ? $dash_url : 'pages/register.php' ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>
