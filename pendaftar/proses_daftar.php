@@ -7,10 +7,138 @@ if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'pendaftar') {
     exit;
 }
 
+/**
+ * Validasi dan simpan dokumen syarat (KTM / Transkrip) dengan batas maksimal 2MB.
+ * Hanya menerima format PDF, JPG, JPEG, atau PNG.
+ */
+function simba_upload_dokumen($field, $subdir, $id_user, $label, $required = true) {
+    if (!isset($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
+        if ($required) {
+            return ['ok' => false, 'error' => "Dokumen $label wajib diunggah."];
+        }
+        return ['ok' => true, 'path' => null];
+    }
+
+    $file = $_FILES[$field];
+    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+        return ['ok' => false, 'error' => "Ukuran file $label melebihi batas maksimal 2 MB."];
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => "Terjadi kesalahan saat mengunggah $label (kode: {$file['error']})."];
+    }
+
+    $max_bytes = 2 * 1024 * 1024; // 2 MB
+    if ($file['size'] <= 0 || $file['size'] > $max_bytes) {
+        return ['ok' => false, 'error' => "Ukuran file $label tidak boleh melebihi 2 MB."];
+    }
+
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    $allowed_ext = ['pdf', 'jpg', 'jpeg', 'png'];
+    if (!in_array($ext, $allowed_ext, true)) {
+        return ['ok' => false, 'error' => "Format $label tidak didukung (.{$ext}). Gunakan PDF, JPG, atau PNG."];
+    }
+
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime  = finfo_file($finfo, $file['tmp_name']);
+        finfo_close($finfo);
+        $allowed_mime = ['application/pdf', 'image/jpeg', 'image/png', 'application/x-pdf'];
+        if ($mime && !in_array($mime, $allowed_mime, true)) {
+            return ['ok' => false, 'error' => "Tipe konten file $label tidak valid ($mime). Gunakan PDF, JPG, atau PNG."];
+        }
+    }
+
+    $dest_dir = dirname(__DIR__) . '/uploads/' . $subdir;
+    if (!is_dir($dest_dir) && !mkdir($dest_dir, 0755, true)) {
+        return ['ok' => false, 'error' => "Gagal menyiapkan folder penyimpanan dokumen $label."];
+    }
+
+    $safe_name = $subdir . '_u' . $id_user . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    $dest_path = $dest_dir . '/' . $safe_name;
+
+    if (!move_uploaded_file($file['tmp_name'], $dest_path)) {
+        return ['ok' => false, 'error' => "Gagal menyimpan dokumen $label ke server."];
+    }
+
+    return ['ok' => true, 'path' => 'uploads/' . $subdir . '/' . $safe_name];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id_user     = $_SESSION['id_user'];
-    $id_beasiswa = (int) $_POST['id_beasiswa'];
-    $ipk         = (float) $_POST['ipk'];
+    $id_user          = (int) $_SESSION['id_user'];
+    $ipk              = (float) ($_POST['ipk'] ?? 0);
+    $alasan_mendaftar = trim($_POST['alasan_mendaftar'] ?? '');
+    $revisi_id        = isset($_POST['revisi_id']) ? (int) $_POST['revisi_id'] : 0;
+
+    if ($ipk < 0 || $ipk > 4.0) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Nilai IPK harus di antara 0.00 sampai 4.00."));
+        exit;
+    }
+
+    // Mode 1: Kirim ulang / Perbaikan Berkas (Revisi)
+    if ($revisi_id > 0) {
+        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
+        mysqli_stmt_bind_param($q_old, "ii", $revisi_id, $id_user);
+        mysqli_stmt_execute($q_old);
+        $res_old = mysqli_stmt_get_result($q_old);
+        $old     = mysqli_fetch_assoc($res_old);
+
+        if (!$old || strtolower($old['status']) !== 'revisi') {
+            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Data pengajuan tidak ditemukan atau tidak berstatus revisi."));
+            exit;
+        }
+
+        $up_ktm = simba_upload_dokumen('file_ktm', 'ktm', $id_user, 'KTM', false);
+        if (!$up_ktm['ok']) {
+            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_ktm['error']));
+            exit;
+        }
+
+        $up_transkrip = simba_upload_dokumen('file_transkrip', 'transkrip', $id_user, 'Transkrip Nilai', false);
+        if (!$up_transkrip['ok']) {
+            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_transkrip['error']));
+            exit;
+        }
+
+        $new_ktm       = $up_ktm['path'] ?? $old['file_ktm'];
+        $new_transkrip = $up_transkrip['path'] ?? $old['file_transkrip'];
+
+        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, status = 'menunggu' WHERE id_pendaftaran = ? AND id_user = ?");
+        mysqli_stmt_bind_param($upd, "dsssii", $ipk, $alasan_mendaftar, $new_ktm, $new_transkrip, $revisi_id, $id_user);
+
+        if (mysqli_stmt_execute($upd)) {
+            header("Location: ../pages/dashboard_pendaftar.php?success=" . urlencode("Perbaikan berkas berhasil dikirim dan menunggu verifikasi ulang."));
+        } else {
+            header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Gagal mengirim perbaikan berkas."));
+        }
+        exit;
+    }
+
+    // Mode 2: Pengajuan Pendaftaran Baru
+    $id_beasiswa = (int) ($_POST['id_beasiswa'] ?? 0);
+    if ($id_beasiswa <= 0) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Program beasiswa tidak valid."));
+        exit;
+    }
+
+    // Pastikan program beasiswa aktif dan masih dalam tenggat waktu
+    $q_b = mysqli_prepare($conn, "SELECT nama_beasiswa, kuota, deadline, status FROM beasiswa WHERE id_beasiswa = ?");
+    mysqli_stmt_bind_param($q_b, "i", $id_beasiswa);
+    mysqli_stmt_execute($q_b);
+    $res_b = mysqli_stmt_get_result($q_b);
+    $beasiswa = mysqli_fetch_assoc($res_b);
+
+    if (!$beasiswa) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Program beasiswa tidak ditemukan."));
+        exit;
+    }
+    if (!empty($beasiswa['status']) && strtolower($beasiswa['status']) !== 'aktif') {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Maaf, program beasiswa ini sedang ditutup."));
+        exit;
+    }
+    if (!empty($beasiswa['deadline']) && $beasiswa['deadline'] < date('Y-m-d')) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Maaf, batas pendaftaran program beasiswa ini sudah berakhir."));
+        exit;
+    }
 
     // Cek agar tidak mendaftar dua kali di beasiswa yang sama
     $cek = mysqli_prepare($conn, "SELECT id_pendaftaran FROM pendaftaran WHERE id_user = ? AND id_beasiswa = ?");
@@ -19,19 +147,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     mysqli_stmt_store_result($cek);
 
     if (mysqli_stmt_num_rows($cek) > 0) {
-        header("Location: ../pages/dashboard_pendaftar.php?error=Kamu sudah mendaftar di beasiswa ini");
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Kamu sudah mendaftar di beasiswa ini"));
         exit;
     }
 
-    // Simpan pendaftaran dengan status awal 'Menunggu'
-    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, status) VALUES (?, ?, ?, 'Menunggu')");
-    mysqli_stmt_bind_param($stmt, "iid", $id_user, $id_beasiswa, $ipk);
+    if ($alasan_mendaftar === '') {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Alasan / motivasi mendaftar wajib diisi."));
+        exit;
+    }
+
+    // Unggah dokumen syarat (KTM & Transkrip Nilai)
+    $up_ktm = simba_upload_dokumen('file_ktm', 'ktm', $id_user, 'KTM', true);
+    if (!$up_ktm['ok']) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_ktm['error']));
+        exit;
+    }
+
+    $up_transkrip = simba_upload_dokumen('file_transkrip', 'transkrip', $id_user, 'Transkrip Nilai', true);
+    if (!$up_transkrip['ok']) {
+        // Hapus file KTM yang sudah terlanjur diupload jika transkrip gagal
+        if (!empty($up_ktm['path']) && file_exists(dirname(__DIR__) . '/' . $up_ktm['path'])) {
+            @unlink(dirname(__DIR__) . '/' . $up_ktm['path']);
+        }
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode($up_transkrip['error']));
+        exit;
+    }
+
+    $path_ktm       = $up_ktm['path'];
+    $path_transkrip = $up_transkrip['path'];
+
+    // Simpan pendaftaran dengan status awal 'menunggu'
+    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, alasan_mendaftar, file_ktm, file_transkrip, status) VALUES (?, ?, ?, ?, ?, ?, 'menunggu')");
+    mysqli_stmt_bind_param($stmt, "iidsss", $id_user, $id_beasiswa, $ipk, $alasan_mendaftar, $path_ktm, $path_transkrip);
 
     if (mysqli_stmt_execute($stmt)) {
-        header("Location: ../pages/dashboard_pendaftar.php?success=Pendaftaran berhasil dikirim");
+        header("Location: ../pages/dashboard_pendaftar.php?success=" . urlencode("Pendaftaran dan berkas syarat berhasil dikirim!"));
     } else {
-        header("Location: ../pages/dashboard_pendaftar.php?error=Gagal mengirim pendaftaran");
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Gagal mengirim pendaftaran"));
     }
     exit;
 }
+
+header("Location: ../pages/dashboard_pendaftar.php");
+exit;
 ?>

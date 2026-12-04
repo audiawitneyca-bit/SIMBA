@@ -1,0 +1,5 @@
+# Lindungi folder upload agar file skrip tidak dapat dieksekusi di server
+Options -Indexes
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phps|cgi|pl|py|sh|exe)$">
+    Require all denied
+</FilesMatch>
