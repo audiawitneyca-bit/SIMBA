@@ -1,30 +1,91 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     header("Location: ../pages/login.php");
     exit;
 }
 
-$allowed_status = ['menunggu', 'revisi', 'diterima', 'ditolak'];
+simba_ensure_verifikasi_schema($conn);
+
+$allowed_status     = ['menunggu', 'revisi', 'diterima', 'ditolak'];
+$allowed_tahap      = ['pendaftaran', 'screening', 'verifikasi_akademik', 'seleksi_akhir', 'pengumuman'];
+$allowed_doc_status = ['menunggu', 'sesuai', 'revisi', 'tidak_valid'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id            = (int) ($_POST['id_pendaftaran'] ?? 0);
-    $status        = strtolower(trim($_POST['status'] ?? ''));
-    $catatan_admin = trim($_POST['catatan_admin'] ?? '');
+    $id               = (int) ($_POST['id_pendaftaran'] ?? 0);
+    $status           = strtolower(trim($_POST['status'] ?? ''));
+    $tahap_input      = strtolower(trim($_POST['tahap_verifikasi'] ?? 'screening'));
+    $catatan_admin    = trim($_POST['catatan_admin'] ?? '');
+    $from_screening   = !empty($_POST['from_screening']);
 
     if ($id > 0 && in_array($status, $allowed_status, true)) {
+        if (!in_array($tahap_input, $allowed_tahap, true)) {
+            $tahap_input = 'screening';
+        }
+        // Jika keputusan final (diterima/ditolak), otomatis arahkan tahap ke pengumuman
+        if ($status === 'diterima' || $status === 'ditolak') {
+            $tahap_input = 'pengumuman';
+        }
+
         $catatan_val = $catatan_admin !== '' ? $catatan_admin : null;
-        $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ?, catatan_admin = ? WHERE id_pendaftaran = ?");
-        mysqli_stmt_bind_param($stmt, "ssi", $status, $catatan_val, $id);
+
+        if ($from_screening) {
+            $status_ktm       = strtolower(trim($_POST['status_ktm'] ?? 'menunggu'));
+            $status_transkrip = strtolower(trim($_POST['status_transkrip'] ?? 'menunggu'));
+            if (!in_array($status_ktm, $allowed_doc_status, true)) $status_ktm = 'menunggu';
+            if (!in_array($status_transkrip, $allowed_doc_status, true)) $status_transkrip = 'menunggu';
+
+            $catatan_ktm       = trim($_POST['catatan_ktm'] ?? '');
+            $catatan_transkrip = trim($_POST['catatan_transkrip'] ?? '');
+            $cat_ktm_val       = $catatan_ktm !== '' ? $catatan_ktm : null;
+            $cat_trans_val     = $catatan_transkrip !== '' ? $catatan_transkrip : null;
+
+            $stmt = mysqli_prepare($conn, "
+                UPDATE pendaftaran
+                SET status = ?,
+                    tahap_verifikasi = ?,
+                    status_ktm = ?,
+                    status_transkrip = ?,
+                    catatan_ktm = ?,
+                    catatan_transkrip = ?,
+                    catatan_admin = ?
+                WHERE id_pendaftaran = ?
+            ");
+            mysqli_stmt_bind_param(
+                $stmt,
+                "sssssssi",
+                $status,
+                $tahap_input,
+                $status_ktm,
+                $status_transkrip,
+                $cat_ktm_val,
+                $cat_trans_val,
+                $catatan_val,
+                $id
+            );
+            mysqli_stmt_execute($stmt);
+
+            $msg = "Hasil screening berkas & tahapan (" . simba_get_tahap_label($tahap_input) . " • " . ucfirst($status) . ") berhasil disimpan.";
+            header("Location: ../pages/screening_berkas.php?id=" . $id . "&success=" . urlencode($msg));
+            exit;
+        }
+
+        $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ?, tahap_verifikasi = ?, catatan_admin = ? WHERE id_pendaftaran = ?");
+        mysqli_stmt_bind_param($stmt, "sssi", $status, $tahap_input, $catatan_val, $id);
         mysqli_stmt_execute($stmt);
 
-        header("Location: ../pages/verifikasi_pendaftar.php?success=" . urlencode("Status pendaftaran berhasil diperbarui menjadi " . ucfirst($status)));
+        $msg = "Tahapan (" . simba_get_tahap_label($tahap_input) . ") & status pendaftaran berhasil diperbarui menjadi " . ucfirst($status);
+        header("Location: ../pages/verifikasi_pendaftar.php?success=" . urlencode($msg));
         exit;
     }
 
-    header("Location: ../pages/verifikasi_pendaftar.php?error=" . urlencode("Data verifikasi tidak valid"));
+    $redir = $from_screening && $id > 0
+        ? "../pages/screening_berkas.php?id=" . $id . "&error=" . urlencode("Data verifikasi tidak valid")
+        : "../pages/verifikasi_pendaftar.php?error=" . urlencode("Data verifikasi tidak valid");
+    header("Location: " . $redir);
     exit;
 }
 
@@ -33,14 +94,15 @@ if (isset($_GET['id']) && isset($_GET['status'])) {
     $status = strtolower(trim($_GET['status']));
 
     if ($id > 0 && in_array($status, $allowed_status, true)) {
+        $tahap_get = ($status === 'diterima' || $status === 'ditolak') ? 'pengumuman' : 'screening';
         if (isset($_GET['catatan'])) {
-            $catatan = trim($_GET['catatan']);
+            $catatan     = trim($_GET['catatan']);
             $catatan_val = $catatan !== '' ? $catatan : null;
-            $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ?, catatan_admin = ? WHERE id_pendaftaran = ?");
-            mysqli_stmt_bind_param($stmt, "ssi", $status, $catatan_val, $id);
+            $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ?, tahap_verifikasi = ?, catatan_admin = ? WHERE id_pendaftaran = ?");
+            mysqli_stmt_bind_param($stmt, "sssi", $status, $tahap_get, $catatan_val, $id);
         } else {
-            $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ? WHERE id_pendaftaran = ?");
-            mysqli_stmt_bind_param($stmt, "si", $status, $id);
+            $stmt = mysqli_prepare($conn, "UPDATE pendaftaran SET status = ?, tahap_verifikasi = ? WHERE id_pendaftaran = ?");
+            mysqli_stmt_bind_param($stmt, "ssi", $status, $tahap_get, $id);
         }
         mysqli_stmt_execute($stmt);
     }

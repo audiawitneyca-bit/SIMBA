@@ -1,21 +1,33 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     header("Location: login.php");
     exit;
 }
 
-// Ringkasan angka panel admin
+simba_ensure_verifikasi_schema($conn);
+
+// Ringkasan angka panel admin (5 metrik utama)
 $q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status) = 'aktif' OR status IS NULL");
-$tot_beasiswa = mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0;
+$tot_beasiswa = (int)(mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0);
 
 $q_pendaftar   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran");
-$tot_pendaftar = mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0;
+$tot_pendaftar = (int)(mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0);
 
-$q_pending   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%' OR LOWER(status) = 'revisi'");
-$tot_pending = mysqli_fetch_assoc($q_pending)['total'] ?? 0;
+$q_menunggu   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%'");
+$tot_menunggu = (int)(mysqli_fetch_assoc($q_menunggu)['total'] ?? 0);
+
+$q_revisi   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) = 'revisi'");
+$tot_revisi = (int)(mysqli_fetch_assoc($q_revisi)['total'] ?? 0);
+
+$q_lolos   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) = 'diterima'");
+$tot_lolos = (int)(mysqli_fetch_assoc($q_lolos)['total'] ?? 0);
+
+$css_style_v = @filemtime('../assets/css/style.css') ?: time();
+$css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 
 // Hitung pendaftar baru yang belum dilihat admin untuk badge notifikasi sidebar
 $last_seen_id   = $_SESSION['last_seen_pendaftar_id'] ?? 0;
@@ -24,7 +36,7 @@ $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
 
 // Pengajuan terbaru masuk (5 terakhir) untuk pemantauan cepat admin
 $q_terbaru = mysqli_query($conn, "
-    SELECT p.id_pendaftaran, p.ipk, p.status, p.tanggal_daftar, u.nama_lengkap, b.nama_beasiswa
+    SELECT p.id_pendaftaran, p.ipk, p.status, p.tahap_verifikasi, p.tanggal_daftar, u.nama_lengkap, b.nama_beasiswa
     FROM pendaftaran p
     JOIN users u ON p.id_user = u.id_user
     JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
@@ -43,8 +55,8 @@ $q_terbaru = mysqli_query($conn, "
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=<?= $css_style_v ?>">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= $css_dash_v ?>">
 </head>
 <body class="dash-body" id="dashBody">
 
@@ -116,29 +128,45 @@ $q_terbaru = mysqli_query($conn, "
                 </div>
             <?php endif; ?>
 
-            <!-- Kartu Statistik Admin (3 Kolom Horizontal) -->
-            <section class="summary-grid">
+            <!-- Kartu Statistik Admin (5 Metrik Utama) -->
+            <section class="summary-grid-five">
                 <div class="summary-card card-purple-grad">
                     <div class="summary-icon"><i class="ri-award-fill"></i></div>
                     <div>
-                        <span class="summary-label">Program Beasiswa Aktif</span>
-                        <h3><?= $tot_beasiswa ?> Program</h3>
+                        <span class="summary-label">Program Beasiswa</span>
+                        <h3><?= $tot_beasiswa ?></h3>
                     </div>
                 </div>
 
                 <div class="summary-card">
                     <div class="summary-icon icon-purple"><i class="ri-group-fill"></i></div>
                     <div>
-                        <span class="summary-label">Total Pengajuan Masuk</span>
-                        <h3><?= $tot_pendaftar ?> Berkas</h3>
+                        <span class="summary-label">Total Pendaftar</span>
+                        <h3><?= $tot_pendaftar ?></h3>
                     </div>
                 </div>
 
                 <div class="summary-card">
                     <div class="summary-icon icon-orange"><i class="ri-time-fill"></i></div>
                     <div>
-                        <span class="summary-label">Menunggu / Revisi</span>
-                        <h3><?= $tot_pending ?> Mahasiswa</h3>
+                        <span class="summary-label">Menunggu Verifikasi</span>
+                        <h3><?= $tot_menunggu ?></h3>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon" style="background:#e0f2fe; color:#0369a1;"><i class="ri-edit-circle-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Perlu Revisi</span>
+                        <h3><?= $tot_revisi ?></h3>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon icon-green"><i class="ri-checkbox-circle-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Peserta Lolos</span>
+                        <h3><?= $tot_lolos ?></h3>
                     </div>
                 </div>
             </section>
@@ -196,13 +224,14 @@ $q_terbaru = mysqli_query($conn, "
                                         <th>Mahasiswa</th>
                                         <th>Program Beasiswa</th>
                                         <th>IPK</th>
-                                        <th>Tanggal</th>
-                                        <th>Status</th>
+                                        <th>Tahap & Status</th>
+                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php while ($t = mysqli_fetch_assoc($q_terbaru)):
                                         $st = strtolower($t['status'] ?? 'menunggu');
+                                        $th = simba_normalize_tahap($t['tahap_verifikasi'] ?? null, $st);
                                         $badge_class = 'badge-pending';
                                         $badge_icon  = 'ri-time-line';
                                         if (str_contains($st, 'terima') || str_contains($st, 'lolos')) {
@@ -217,14 +246,24 @@ $q_terbaru = mysqli_query($conn, "
                                         }
                                     ?>
                                     <tr>
-                                        <td><strong><?= htmlspecialchars($t['nama_lengkap']) ?></strong></td>
+                                        <td>
+                                            <strong><?= htmlspecialchars($t['nama_lengkap']) ?></strong>
+                                            <div style="font-size:0.76rem; color:var(--text-muted);"><?= !empty($t['tanggal_daftar']) ? date('d M Y', strtotime($t['tanggal_daftar'])) : '-' ?></div>
+                                        </td>
                                         <td><?= htmlspecialchars($t['nama_beasiswa']) ?></td>
                                         <td><span class="ipk-tag"><?= number_format((float)($t['ipk'] ?? 0), 2) ?></span></td>
-                                        <td style="font-size:0.84rem; color:var(--text-muted);"><?= !empty($t['tanggal_daftar']) ? date('d M Y', strtotime($t['tanggal_daftar'])) : '-' ?></td>
                                         <td>
+                                            <div class="mini-stage-pill" style="margin-bottom:4px;">
+                                                <?= htmlspecialchars(simba_get_tahap_label($th)) ?>
+                                            </div><br>
                                             <span class="status-badge <?= $badge_class ?>">
                                                 <i class="<?= $badge_icon ?>"></i> <?= htmlspecialchars(ucfirst($t['status'] ?? 'Menunggu')) ?>
                                             </span>
+                                        </td>
+                                        <td>
+                                            <a href="screening_berkas.php?id=<?= (int)$t['id_pendaftaran'] ?>" class="doc-link" style="padding:6px 12px;">
+                                                <i class="ri-file-search-line"></i> Screening
+                                            </a>
                                         </td>
                                     </tr>
                                     <?php endwhile; ?>

@@ -207,7 +207,15 @@ $dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dash
                                 <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
                                 <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
                             </ul>
-                            <a href="<?= $logged_in ? $dash_url : 'pages/register.php' ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
+                            <?php
+                                $cta_href = 'pages/register.php';
+                                if ($logged_in) {
+                                    $cta_href = ($_SESSION['role'] === 'pendaftar')
+                                        ? 'pages/daftar_beasiswa.php?id=' . (int)$b['id_beasiswa']
+                                        : $dash_url;
+                                }
+                            ?>
+                            <a href="<?= $cta_href ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>
