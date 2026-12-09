@@ -1,3 +1,6 @@
 Nama: Audia Witney Crysteni Amianni
-Peran: Project Manager & Backend Developer
-Kegiatan Minggu Lalu: Membuat repositori GitHub untuk tim, mengatur collaborators, dan menyusun kerangka awal database MySQL.
+Peran: Project Manager & Backend Developer (Branch: backend-witney)
+Ringkasan Kegiatan:
+- Merancang skema database MySQL (docs/db_simba.sql), manajemen repositori GitHub tim, dan koneksi multi-lingkungan lintas OS (MAMP macOS & Laragon/XAMPP Windows) di config/koneksi.php.
+- Mengembangkan autentikasi manual & Google OAuth 2.0 (termasuk penanganan aman MAMP macOS), manajemen CRUD program beasiswa, sistem upload dokumen tervalidasi (KTM, Transkrip, Pendukung), serta proses verifikasi bertahap dan catatan/instruksi admin.
+- Menambahkan kolom universitas & mekanisme auto-migrasi skema defensif (config/tahap_helper.php), helper validasi akses Bukti Lolos & Rekap Penerima, serta endpoint backend Export CSV Rekap Penerima (admin/export_rekap.php) berformat UTF-8 BOM untuk handover ke Instansi Penyelenggara.
