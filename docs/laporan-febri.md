@@ -9,14 +9,15 @@
 
 ### Rincian Kegiatan yang Sudah Dikerjakan
 
-**1. Perancangan Konsep Bisnis, Batasan Aktor & Alur End-to-End**
-* Merumuskan posisi sistem **SIMBA** sebagai **Penyalur & Pengelola Beasiswa Terpusat (Satu Pintu)** dengan pembagian peran yang tegas antara **Admin SIMBA**, **Pendaftar (Mahasiswa)**, dan pihak eksternal **Instansi Penyelenggara / Mitra** (tanpa akun login).
-* Memperbarui dokumentasi lengkap alur *end-to-end* mulai dari inisiasi program, publikasi, pendaftaran penuh + upload berkas, screening bertahap 5 fase, revisi mandiri, **Cetak Bukti Lolos Seleksi**, hingga **Cetak/Export CSV Rekap Penerima** untuk *handover* ke Instansi Penyelenggara pada file `docs/alur-sistem-simba.md`.
+**1. Perancangan Konsep Bisnis, Batasan Aktor & Dokumentasi Proyek (`README.md` & `docs/alur-sistem-simba.md`)**
+* Merumuskan posisi sistem **SIMBA** sebagai **Penyalur & Pengelola Beasiswa Terpusat (Satu Pintu)** dengan batasan tegas 3 pihak (**Admin SIMBA**, **Pendaftar Mahasiswa**, dan pihak eksternal **Instansi Penyelenggara / Mitra** tanpa akun login).
+* Menyusun dokumentasi lengkap di `README.md` (ringkasan fitur per aktor, arsitektur folder, panduan instalasi lintas OS **MAMP macOS** & **Laragon Windows**, serta pembagian peran tim).
+* Memperbarui `docs/alur-sistem-simba.md` mencakup formulir pendaftaran penuh, validasi batas kuota, screening 5 tahap + pencatatan otomatis **Audit Trail (`log_verifikasi`)**, cetak **Bukti Lolos Seleksi**, dan **Rekap/Export CSV** berproteksi *CSV Injection*.
 
-**2. Quality Assurance (QA) & Verifikasi Lintas OS (MAMP macOS & Laragon Windows)**
-* Menyusun dan memverifikasi **12 skenario pengujian (`TC-01` s/d `TC-12`)** pada `docs/qa-test-cases.md` mencakup autentikasi manual & Google OAuth, filter katalog, validasi upload berkas, screening admin, alur revisi, proteksi keamanan akses `cetak_bukti.php`, serta export CSV `admin/export_rekap.php`.
-* Melakukan audit otomatis terhadap seluruh repositori: **26/26 file PHP** lulus `php -l` tanpa syntax error, **0 broken link / case-sensitivity mismatch** (aman untuk macOS/Linux), **0 tanda merge conflict**, serta sintaks CSS `dashboard.css` seimbang (381/381).
+**2. Quality Assurance (QA) Backend Witney & Audit Temuan UI untuk Grace (`docs/qa-test-cases.md`)**
+* Memverifikasi integrasi terbaru dari PR #15 Witney (`7c60fca`): tabel & helper `log_verifikasi`, validasi sisa kuota (`simba_get_sisa_kuota`), dan sanitasi CSV (`simba_sanitize_csv_cell`).
+* Menjalankan audit otomatis: **26/26 file PHP** lulus `php -l`, **0 broken link / case-sensitivity mismatch**, **0 merge conflict markers**, dan 100% assertion helper lulus.
+* Mendokumentasikan **`TC-01` s/d `TC-15`** di `docs/qa-test-cases.md`, termasuk 7 temuan bug layout/tumpang tindih CSS (`TC-12` & `TC-15`) sebagai acuan perbaikan tim Frontend (`Frontend-(Grace)`).
 
-**3. Sinkronisasi Git Workflow & Laporan Tim**
-* Mengawal sinkronisasi branch sesuai peran (`backend-witney` → `Frontend-(Grace)` → `qa-docs(Febri)` → `main`) tanpa merusak histori commit.
-* Memperbarui catatan kontribusi tim pada `Laporan-Febri.txt`, `Laporan-Grace.txt`, dan `Laporan-Witney.txt`.
+**3. Rencana QA Final**
+* Melakukan verifikasi final (`TC-15`) setelah Grace menyelesaikan perbaikan layout responsif dan integrasi tampilan timeline `log_verifikasi` + sisa kuota pada branch `Frontend-(Grace)`.
