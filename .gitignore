@@ -4,3 +4,5 @@ uploads/ktm/*
 !uploads/ktm/.gitkeep
 uploads/transkrip/*
 !uploads/transkrip/.gitkeep
+uploads/pendukung/*
+!uploads/pendukung/.gitkeep

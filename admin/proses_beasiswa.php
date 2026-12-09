@@ -1,12 +1,15 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 // Proteksi hanya untuk admin
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     header("Location: ../pages/login.php");
     exit;
 }
+
+simba_ensure_verifikasi_schema($conn);
 
 // 1. Proses Tambah Beasiswa
 if (isset($_POST['tambah'])) {

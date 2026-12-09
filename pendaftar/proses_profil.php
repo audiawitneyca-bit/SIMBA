@@ -14,6 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id_user      = (int) $_SESSION['id_user'];
     $nama_lengkap = trim($_POST['nama_lengkap'] ?? '');
     $nim          = trim($_POST['nim'] ?? '');
+    $universitas  = trim($_POST['universitas'] ?? '');
     $jenjang      = trim($_POST['jenjang'] ?? '');
     $jurusan      = trim($_POST['jurusan'] ?? '');
     $ipk_raw      = trim($_POST['ipk'] ?? '');
@@ -46,12 +47,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $nim_val     = $nim !== '' ? $nim : null;
+    $univ_val    = $universitas !== '' ? $universitas : null;
     $jenjang_val = $jenjang !== '' ? $jenjang : null;
     $jurusan_val = $jurusan !== '' ? $jurusan : null;
     $no_hp_val   = $no_hp !== '' ? $no_hp : null;
 
-    $stmt = mysqli_prepare($conn, "UPDATE users SET nama_lengkap = ?, nim = ?, jenjang = ?, jurusan = ?, ipk = ?, semester = ?, no_hp = ? WHERE id_user = ?");
-    mysqli_stmt_bind_param($stmt, "ssssdisi", $nama_lengkap, $nim_val, $jenjang_val, $jurusan_val, $ipk_val, $semester_val, $no_hp_val, $id_user);
+    $stmt = mysqli_prepare($conn, "UPDATE users SET nama_lengkap = ?, nim = ?, universitas = ?, jenjang = ?, jurusan = ?, ipk = ?, semester = ?, no_hp = ? WHERE id_user = ?");
+    mysqli_stmt_bind_param($stmt, "sssssdisi", $nama_lengkap, $nim_val, $univ_val, $jenjang_val, $jurusan_val, $ipk_val, $semester_val, $no_hp_val, $id_user);
 
     if (mysqli_stmt_execute($stmt)) {
         $_SESSION['nama'] = $nama_lengkap;

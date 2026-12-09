@@ -72,16 +72,17 @@ function simba_upload_dokumen($field, $subdir, $id_user, $label, $required = tru
 function simba_sync_profil_user(mysqli $conn, int $id_user, array $post, float $ipk): void {
     $nama_lengkap = trim($post['nama_lengkap'] ?? '');
     $nim          = trim($post['nim'] ?? '');
+    $universitas  = trim($post['universitas'] ?? '');
     $jenjang      = trim($post['jenjang'] ?? '');
     $jurusan      = trim($post['jurusan'] ?? '');
     $semester_raw = isset($post['semester']) && $post['semester'] !== '' ? (int) $post['semester'] : null;
     $no_hp        = trim($post['no_hp'] ?? '');
 
-    if ($nama_lengkap === '' && $nim === '' && $jenjang === '' && $jurusan === '' && $semester_raw === null && $no_hp === '') {
+    if ($nama_lengkap === '' && $nim === '' && $universitas === '' && $jenjang === '' && $jurusan === '' && $semester_raw === null && $no_hp === '') {
         return;
     }
 
-    $q_cur = mysqli_prepare($conn, "SELECT nama_lengkap, nim, jenjang, jurusan, semester, no_hp FROM users WHERE id_user = ?");
+    $q_cur = mysqli_prepare($conn, "SELECT nama_lengkap, nim, universitas, jenjang, jurusan, semester, no_hp FROM users WHERE id_user = ?");
     mysqli_stmt_bind_param($q_cur, "i", $id_user);
     mysqli_stmt_execute($q_cur);
     $cur = mysqli_fetch_assoc(mysqli_stmt_get_result($q_cur));
@@ -89,15 +90,16 @@ function simba_sync_profil_user(mysqli $conn, int $id_user, array $post, float $
         return;
     }
 
-    $new_nama     = $nama_lengkap !== '' ? $nama_lengkap : $cur['nama_lengkap'];
-    $new_nim      = $nim !== '' ? $nim : $cur['nim'];
-    $new_jenjang  = $jenjang !== '' ? $jenjang : $cur['jenjang'];
-    $new_jurusan  = $jurusan !== '' ? $jurusan : $cur['jurusan'];
-    $new_semester = ($semester_raw !== null && $semester_raw >= 1 && $semester_raw <= 14) ? $semester_raw : $cur['semester'];
-    $new_no_hp    = $no_hp !== '' ? $no_hp : $cur['no_hp'];
+    $new_nama        = $nama_lengkap !== '' ? $nama_lengkap : $cur['nama_lengkap'];
+    $new_nim         = $nim !== '' ? $nim : $cur['nim'];
+    $new_universitas = $universitas !== '' ? $universitas : ($cur['universitas'] ?? null);
+    $new_jenjang     = $jenjang !== '' ? $jenjang : $cur['jenjang'];
+    $new_jurusan     = $jurusan !== '' ? $jurusan : $cur['jurusan'];
+    $new_semester    = ($semester_raw !== null && $semester_raw >= 1 && $semester_raw <= 14) ? $semester_raw : $cur['semester'];
+    $new_no_hp       = $no_hp !== '' ? $no_hp : $cur['no_hp'];
 
-    $upd_u = mysqli_prepare($conn, "UPDATE users SET nama_lengkap = ?, nim = ?, jenjang = ?, jurusan = ?, ipk = ?, semester = ?, no_hp = ? WHERE id_user = ?");
-    mysqli_stmt_bind_param($upd_u, "ssssdisi", $new_nama, $new_nim, $new_jenjang, $new_jurusan, $ipk, $new_semester, $new_no_hp, $id_user);
+    $upd_u = mysqli_prepare($conn, "UPDATE users SET nama_lengkap = ?, nim = ?, universitas = ?, jenjang = ?, jurusan = ?, ipk = ?, semester = ?, no_hp = ? WHERE id_user = ?");
+    mysqli_stmt_bind_param($upd_u, "sssssdisi", $new_nama, $new_nim, $new_universitas, $new_jenjang, $new_jurusan, $ipk, $new_semester, $new_no_hp, $id_user);
     if (@mysqli_stmt_execute($upd_u)) {
         $_SESSION['nama'] = $new_nama;
     }
@@ -109,6 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $semester_val     = (isset($_POST['semester']) && $_POST['semester'] !== '') ? (int) $_POST['semester'] : null;
     $no_hp_raw        = trim($_POST['no_hp'] ?? '');
     $no_hp_val        = $no_hp_raw !== '' ? $no_hp_raw : null;
+    $univ_raw         = trim($_POST['universitas'] ?? '');
+    $univ_val         = $univ_raw !== '' ? $univ_raw : null;
     $alasan_mendaftar = trim($_POST['alasan_mendaftar'] ?? '');
     $revisi_id        = isset($_POST['revisi_id']) ? (int) $_POST['revisi_id'] : 0;
     $id_beasiswa      = (int) ($_POST['id_beasiswa'] ?? 0);
@@ -129,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Mode 1: Kirim ulang / Perbaikan Berkas (Revisi)
     if ($revisi_id > 0) {
-        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, semester, no_hp, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
+        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, semester, no_hp, universitas, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
         mysqli_stmt_bind_param($q_old, "ii", $revisi_id, $id_user);
         mysqli_stmt_execute($q_old);
         $res_old = mysqli_stmt_get_result($q_old);
@@ -163,6 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $new_pendukung = $up_pendukung['path'] ?? ($old['file_pendukung'] ?? null);
         $new_semester  = $semester_val ?? ($old['semester'] ?? null);
         $new_no_hp     = $no_hp_val ?? ($old['no_hp'] ?? null);
+        $new_univ      = $univ_val ?? ($old['universitas'] ?? null);
 
         // Reset status screening dokumen yang diunggah ulang atau sebelumnya perlu revisi/tidak valid
         $new_status_ktm = ($up_ktm['path'] !== null || in_array(strtolower($old['status_ktm'] ?? ''), ['revisi', 'tidak_valid'], true))
@@ -172,8 +177,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? 'menunggu'
             : ($old['status_transkrip'] ?? 'menunggu');
 
-        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, semester = ?, no_hp = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, file_pendukung = ?, status_ktm = ?, status_transkrip = ?, status = 'menunggu', tahap_verifikasi = 'screening' WHERE id_pendaftaran = ? AND id_user = ?");
-        mysqli_stmt_bind_param($upd, "disssssssii", $ipk, $new_semester, $new_no_hp, $alasan_mendaftar, $new_ktm, $new_transkrip, $new_pendukung, $new_status_ktm, $new_status_transkrip, $revisi_id, $id_user);
+        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, semester = ?, no_hp = ?, universitas = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, file_pendukung = ?, status_ktm = ?, status_transkrip = ?, status = 'menunggu', tahap_verifikasi = 'screening' WHERE id_pendaftaran = ? AND id_user = ?");
+        mysqli_stmt_bind_param($upd, "dissssssssii", $ipk, $new_semester, $new_no_hp, $new_univ, $alasan_mendaftar, $new_ktm, $new_transkrip, $new_pendukung, $new_status_ktm, $new_status_transkrip, $revisi_id, $id_user);
 
         if (mysqli_stmt_execute($upd)) {
             simba_sync_profil_user($conn, $id_user, $_POST, $ipk);
@@ -259,8 +264,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $path_pendukung = $up_pendukung['path'];
 
     // Simpan pendaftaran dengan status awal 'menunggu' dan tahap awal 'screening'
-    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, semester, no_hp, alasan_mendaftar, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, status, tahap_verifikasi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu', 'menunggu', 'screening')");
-    mysqli_stmt_bind_param($stmt, "iidisssss", $id_user, $id_beasiswa, $ipk, $semester_val, $no_hp_val, $alasan_mendaftar, $path_ktm, $path_transkrip, $path_pendukung);
+    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, semester, no_hp, universitas, alasan_mendaftar, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, status, tahap_verifikasi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu', 'menunggu', 'screening')");
+    mysqli_stmt_bind_param($stmt, "iidissssss", $id_user, $id_beasiswa, $ipk, $semester_val, $no_hp_val, $univ_val, $alasan_mendaftar, $path_ktm, $path_transkrip, $path_pendukung);
 
     if (mysqli_stmt_execute($stmt)) {
         $new_id = mysqli_insert_id($conn);
