@@ -97,6 +97,10 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                 <i class="ri-user-follow-line"></i>
                 <span class="sidebar-text">Verifikasi Pendaftar</span>
             </a>
+            <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima Beasiswa">
+                <i class="ri-file-chart-line"></i>
+                <span class="sidebar-text">Rekap Penerima</span>
+            </a>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
             <a href="../index.php" class="menu-item" title="Lihat Beranda">
@@ -123,8 +127,14 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                     <p>Tinjau berkas KTM, transkrip nilai, IPK, dan tetapkan hasil seleksi (Terima, Revisi, atau Tolak).</p>
                 </div>
             </div>
-            <div class="topbar-right">
-                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 9px 18px; font-size: 0.85rem;">
+            <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="cetak_rekap.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
+                    <i class="ri-printer-line"></i> Cetak Rekap Penerima
+                </a>
+                <a href="../admin/export_rekap.php" class="btn btn-orange" style="padding: 9px 16px; font-size: 0.84rem;">
+                    <i class="ri-file-excel-2-line"></i> Export CSV Penerima
+                </a>
+                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
                     <i class="ri-arrow-left-line"></i> Kembali
                 </a>
             </div>
@@ -412,10 +422,10 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                 </div>
 
                 <div class="dash-form-group">
-                    <label for="verifCatatan">Catatan Admin / Alasan Keputusan</label>
+                    <label for="verifCatatan">Catatan / Instruksi Admin untuk Pendaftar</label>
                     <textarea name="catatan_admin" id="verifCatatan" rows="3" class="dash-textarea"
-                              placeholder="Contoh: Scan KTM buram, silakan unggah ulang dalam format PDF yang jelas."></textarea>
-                    <span class="file-hint">Catatan ini akan tampil sebagai notifikasi di dasbor pendaftar.</span>
+                              placeholder="Contoh (Diterima): Selamat! Silakan hubungi Instansi Penyelenggara maks 7 hari kerja dengan membawa Bukti Lolos SIMBA.&#10;Contoh (Revisi/Ditolak): Scan KTM buram atau IPK belum memenuhi syarat minimal."></textarea>
+                    <span class="file-hint">Catatan ini tampil langsung di dasbor &amp; Bukti Lolos Seleksi mahasiswa.</span>
                 </div>
 
                 <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:18px;">

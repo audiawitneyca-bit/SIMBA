@@ -13,13 +13,14 @@ simba_ensure_verifikasi_schema($conn);
 $id_user = (int) $_SESSION['id_user'];
 
 // Ambil profil lengkap user untuk pre-fill otomatis
-$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, jenjang, jurusan, ipk, semester, no_hp FROM users WHERE id_user = ?");
+$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, universitas, jenjang, jurusan, ipk, semester, no_hp FROM users WHERE id_user = ?");
 mysqli_stmt_bind_param($stmt_user, "i", $id_user);
 mysqli_stmt_execute($stmt_user);
 $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'nama_lengkap' => $_SESSION['nama'] ?? 'Mahasiswa',
     'email'        => '',
     'nim'          => '',
+    'universitas'  => '',
     'jenjang'      => '',
     'jurusan'      => '',
     'ipk'          => '',
@@ -125,10 +126,11 @@ if ($beasiswa && !empty($beasiswa['deadline'])) {
 }
 
 // Nilai pre-fill form
-$val_nama     = $profil_user['nama_lengkap'] ?? '';
-$val_email    = $profil_user['email'] ?? '';
-$val_nim      = $profil_user['nim'] ?? '';
-$val_jenjang  = $profil_user['jenjang'] ?? '';
+$val_nama        = $profil_user['nama_lengkap'] ?? '';
+$val_email       = $profil_user['email'] ?? '';
+$val_nim         = $profil_user['nim'] ?? '';
+$val_universitas = $is_revisi_mode ? ($revisi_data['universitas'] ?? $profil_user['universitas'] ?? '') : ($profil_user['universitas'] ?? '');
+$val_jenjang     = $profil_user['jenjang'] ?? '';
 $val_jurusan  = $profil_user['jurusan'] ?? '';
 $val_semester = $is_revisi_mode ? ($revisi_data['semester'] ?? $profil_user['semester'] ?? '') : ($profil_user['semester'] ?? '');
 $val_no_hp    = $is_revisi_mode ? ($revisi_data['no_hp'] ?? $profil_user['no_hp'] ?? '') : ($profil_user['no_hp'] ?? '');
@@ -355,6 +357,12 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                                 <input type="tel" id="applyNoHp" name="no_hp" class="dash-input"
                                        value="<?= htmlspecialchars($val_no_hp) ?>" placeholder="Contoh: 081234567890" required>
                             </div>
+                        </div>
+
+                        <div class="dash-form-group">
+                            <label for="applyUniversitas">Asal Universitas / Perguruan Tinggi *</label>
+                            <input type="text" id="applyUniversitas" name="universitas" class="dash-input"
+                                   value="<?= htmlspecialchars($val_universitas) ?>" placeholder="Contoh: Universitas Katolik Soegijapranata" required>
                         </div>
 
                         <div class="form-grid-2">

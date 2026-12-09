@@ -13,12 +13,13 @@ simba_ensure_verifikasi_schema($conn);
 $id_user = (int) $_SESSION['id_user'];
 
 // Ambil profil singkat user
-$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, jenjang, jurusan, ipk FROM users WHERE id_user = ?");
+$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, universitas, jenjang, jurusan, ipk FROM users WHERE id_user = ?");
 mysqli_stmt_bind_param($stmt_user, "i", $id_user);
 mysqli_stmt_execute($stmt_user);
 $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'nama_lengkap' => $_SESSION['nama'] ?? 'Mahasiswa',
     'nim'          => '',
+    'universitas'  => '',
 ];
 
 // Ambil semua riwayat pendaftaran mahasiswa ini
@@ -328,7 +329,13 @@ if ($active_app) {
                         <?php if ($active_status === 'revisi'): ?>
                             <div style="margin-top: 16px;">
                                 <a href="daftar_beasiswa.php?revisi=<?= (int) $active_app['id_pendaftaran'] ?>" class="btn btn-orange">
-                                    <i class="ri-upload-cloud-2-line"></i> Perbaiki & Unggah Ulang Berkas
+                                    <i class="ri-upload-cloud-2-line"></i> Perbaiki &amp; Unggah Ulang Berkas
+                                </a>
+                            </div>
+                        <?php elseif ($active_status === 'diterima'): ?>
+                            <div style="margin-top: 16px;">
+                                <a href="cetak_bukti.php?id=<?= (int) $active_app['id_pendaftaran'] ?>" class="btn btn-orange">
+                                    <i class="ri-printer-fill"></i> Cetak Bukti Lolos Seleksi
                                 </a>
                             </div>
                         <?php endif; ?>
@@ -424,6 +431,10 @@ if ($active_app) {
                             <div class="applicant-meta-item">
                                 <span>Nama Pendaftar</span>
                                 <strong><?= htmlspecialchars($profil_user['nama_lengkap']) ?></strong>
+                            </div>
+                            <div class="applicant-meta-item">
+                                <span>Asal Universitas</span>
+                                <strong><?= htmlspecialchars($active_app['universitas'] ?: ($profil_user['universitas'] ?? '-')) ?></strong>
                             </div>
                             <div class="applicant-meta-item">
                                 <span>Program Beasiswa</span>

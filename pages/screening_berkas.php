@@ -18,7 +18,7 @@ if ($id_pendaftaran <= 0) {
 
 $stmt = mysqli_prepare($conn, "
     SELECT p.*,
-           u.nama_lengkap, u.email, u.nim, u.jenjang, u.jurusan, u.ipk AS profil_ipk, u.semester AS profil_semester, u.no_hp AS profil_no_hp,
+           u.nama_lengkap, u.email, u.nim, u.universitas AS profil_universitas, u.jenjang, u.jurusan, u.ipk AS profil_ipk, u.semester AS profil_semester, u.no_hp AS profil_no_hp,
            b.nama_beasiswa, b.penyelenggara, b.jenjang AS beasiswa_jenjang, b.kuota, b.deadline
     FROM pendaftaran p
     JOIN users u ON p.id_user = u.id_user
@@ -445,6 +445,10 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                                 <div class="applicant-meta-item">
                                     <span>NIM</span>
                                     <strong><?= htmlspecialchars($data['nim'] ?: '-') ?></strong>
+                                </div>
+                                <div class="applicant-meta-item">
+                                    <span>Asal Universitas</span>
+                                    <strong><?= htmlspecialchars($data['universitas'] ?: ($data['profil_universitas'] ?? '-')) ?></strong>
                                 </div>
                                 <div class="applicant-meta-item">
                                     <span>Jenjang & Jurusan</span>

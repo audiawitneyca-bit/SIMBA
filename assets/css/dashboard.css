@@ -2239,3 +2239,343 @@
         font-size: 1.3rem;
     }
 }
+
+/* ==========================================================================
+   HALAMAN CETAK BUKTI LOLOS & REKAP PENERIMA (PRINT-FRIENDLY SIMBA)
+   ========================================================================== */
+.print-page-body {
+    background: linear-gradient(135deg, #f6f1fc 0%, #fff6f0 100%);
+    min-height: 100vh;
+    padding: 28px 18px 60px;
+}
+
+.print-toolbar {
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.print-toolbar-wide {
+    max-width: 1120px;
+}
+
+.print-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.print-wrapper {
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+}
+
+.print-wrapper-wide {
+    max-width: 1120px;
+}
+
+.print-sheet {
+    background: var(--white);
+    border-radius: 22px;
+    padding: 36px 40px;
+    box-shadow: 0 20px 50px rgba(85, 26, 139, 0.12);
+    border: 1px solid rgba(85, 26, 139, 0.1);
+}
+
+.print-letterhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding-bottom: 22px;
+    margin-bottom: 22px;
+    border-bottom: 3px solid var(--purple);
+}
+
+.print-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.print-brand img {
+    width: 62px;
+    height: 62px;
+    object-fit: contain;
+    border-radius: 14px;
+    background: #faf8fc;
+    padding: 6px;
+    border: 1px solid #ece3f6;
+}
+
+.print-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    color: var(--orange);
+    margin-bottom: 4px;
+}
+
+.print-brand h1 {
+    font-size: 1.28rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    line-height: 1.2;
+}
+
+.print-brand p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.print-doc-meta {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+}
+
+.print-reg-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+}
+
+.print-reg-code {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+}
+
+.print-status-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 50px;
+    background: #dcfce7;
+    color: #15803d;
+    border: 1.5px solid #86efac;
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.print-highlight-box {
+    background: linear-gradient(135deg, #faf6ff 0%, #fff8f3 100%);
+    border: 1.5px solid #e6d8f5;
+    border-radius: 16px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.print-box-label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+}
+
+.print-highlight-box h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+}
+
+.print-section {
+    margin-bottom: 24px;
+}
+
+.print-section h3 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.print-section h3 i {
+    color: var(--orange);
+}
+
+.print-detail-table,
+.print-rekap-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.87rem;
+}
+
+.print-detail-table th,
+.print-detail-table td {
+    padding: 10px 14px;
+    border: 1px solid #e7ddf2;
+    text-align: left;
+}
+
+.print-detail-table th {
+    background: #faf7fd;
+    color: var(--purple-dark);
+    font-weight: 700;
+    width: 19%;
+}
+
+.print-detail-table td {
+    color: var(--text-dark);
+    width: 31%;
+}
+
+.print-rekap-table th {
+    background: #f5effb;
+    color: var(--purple-dark);
+    font-weight: 800;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    padding: 11px 12px;
+    border: 1px solid #e2d6f0;
+    text-align: left;
+}
+
+.print-rekap-table td {
+    padding: 10px 12px;
+    border: 1px solid #ece3f6;
+    vertical-align: top;
+}
+
+.print-note-box {
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: #fffaf5;
+    border: 1.5px solid #fed7aa;
+    border-left: 5px solid var(--orange);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text-dark);
+}
+
+.print-footer-sign {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1.5px dashed #dfd2ee;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.print-handover-note {
+    flex: 1;
+    min-width: 260px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+
+.print-handover-note strong {
+    color: var(--purple-dark);
+    display: block;
+    margin-bottom: 4px;
+}
+
+.print-timestamp {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--purple);
+}
+
+.print-sign-box {
+    text-align: center;
+    min-width: 220px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: #faf8fc;
+    border: 1px solid #e7ddf2;
+}
+
+.print-sign-box span {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.print-sign-box strong {
+    display: block;
+    font-size: 0.88rem;
+    color: var(--purple-dark);
+    margin: 4px 0 10px;
+}
+
+.print-stamp-seal {
+    display: inline-block;
+    padding: 5px 14px;
+    border: 2px dashed var(--purple);
+    border-radius: 8px;
+    color: var(--purple);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.print-sign-box small {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+    .print-sheet {
+        padding: 22px 18px;
+    }
+    .print-doc-meta {
+        align-items: flex-start;
+        text-align: left;
+    }
+    .print-detail-table th,
+    .print-detail-table td {
+        display: block;
+        width: 100%;
+    }
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    .print-page-body {
+        background: #ffffff !important;
+        padding: 0 !important;
+    }
+    .print-wrapper,
+    .print-wrapper-wide {
+        max-width: 100% !important;
+    }
+    .print-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 10px 0 !important;
+    }
+}
