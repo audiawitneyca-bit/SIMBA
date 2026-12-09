@@ -215,6 +215,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Validasi defensif batas kuota penerima program beasiswa
+    if ((int) ($beasiswa['kuota'] ?? 0) > 0 && simba_get_sisa_kuota($conn, $id_beasiswa) <= 0) {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Maaf, kuota penerima untuk program beasiswa ini sudah penuh."));
+        exit;
+    }
+
     // Cek agar tidak mendaftar dua kali di beasiswa yang sama
     $cek = mysqli_prepare($conn, "SELECT id_pendaftaran FROM pendaftaran WHERE id_user = ? AND id_beasiswa = ?");
     mysqli_stmt_bind_param($cek, "ii", $id_user, $id_beasiswa);

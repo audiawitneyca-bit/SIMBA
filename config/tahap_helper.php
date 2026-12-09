@@ -165,6 +165,24 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
             @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN is_unggulan TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
         }
     }
+
+    // Pastikan tabel log_verifikasi (audit trail riwayat verifikasi admin) tersedia di semua perangkat
+    @mysqli_query($conn, "
+        CREATE TABLE IF NOT EXISTS log_verifikasi (
+            id_log INT NOT NULL AUTO_INCREMENT,
+            id_pendaftaran INT NOT NULL,
+            id_admin INT DEFAULT NULL,
+            tahap_sebelum VARCHAR(40) DEFAULT NULL,
+            tahap_sesudah VARCHAR(40) NOT NULL,
+            status_sebelum VARCHAR(30) DEFAULT NULL,
+            status_sesudah VARCHAR(30) NOT NULL,
+            catatan TEXT DEFAULT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id_log),
+            KEY id_pendaftaran (id_pendaftaran),
+            KEY id_admin (id_admin)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
 }
 
 /**
@@ -367,5 +385,133 @@ function simba_get_all_beasiswa_options(mysqli $conn): array {
         $list[] = $r;
     }
     return $list;
+}
+
+/**
+ * Hitung sisa kuota penerima beasiswa (kuota program dikurangi jumlah pelamar berstatus 'diterima').
+ */
+function simba_get_sisa_kuota(mysqli $conn, int $id_beasiswa): int {
+    if ($id_beasiswa <= 0) {
+        return 0;
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $sql = "
+        SELECT b.kuota, COUNT(p.id_pendaftaran) AS jumlah_diterima
+        FROM beasiswa b
+        LEFT JOIN pendaftaran p
+            ON p.id_beasiswa = b.id_beasiswa
+           AND LOWER(p.status) = 'diterima'
+        WHERE b.id_beasiswa = ?
+        GROUP BY b.id_beasiswa, b.kuota
+        LIMIT 1
+    ";
+
+    $stmt = @mysqli_prepare($conn, $sql);
+    if (!$stmt) {
+        return 0;
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_beasiswa);
+    if (!@mysqli_stmt_execute($stmt)) {
+        return 0;
+    }
+
+    $res = mysqli_stmt_get_result($stmt);
+    $row = $res ? mysqli_fetch_assoc($res) : null;
+    if (!$row) {
+        return 0;
+    }
+
+    $sisa = (int) $row['kuota'] - (int) $row['jumlah_diterima'];
+    return max(0, $sisa);
+}
+
+/**
+ * Catat riwayat perubahan status & tahapan verifikasi oleh admin ke tabel log_verifikasi (audit trail).
+ */
+function simba_catat_log_verifikasi(
+    mysqli $conn,
+    int $id_pendaftaran,
+    ?int $id_admin,
+    ?string $tahap_sebelum,
+    string $tahap_sesudah,
+    ?string $status_sebelum,
+    string $status_sesudah,
+    ?string $catatan = null
+): bool {
+    if ($id_pendaftaran <= 0) {
+        return false;
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $admin_val   = ($id_admin !== null && $id_admin > 0) ? $id_admin : null;
+    $catatan_val = ($catatan !== null && trim($catatan) !== '') ? trim($catatan) : null;
+
+    $stmt = @mysqli_prepare($conn, "
+        INSERT INTO log_verifikasi (
+            id_pendaftaran,
+            id_admin,
+            tahap_sebelum,
+            tahap_sesudah,
+            status_sebelum,
+            status_sesudah,
+            catatan
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ");
+    if (!$stmt) {
+        return false;
+    }
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "iisssss",
+        $id_pendaftaran,
+        $admin_val,
+        $tahap_sebelum,
+        $tahap_sesudah,
+        $status_sebelum,
+        $status_sesudah,
+        $catatan_val
+    );
+
+    return (bool) @mysqli_stmt_execute($stmt);
+}
+
+/**
+ * Ambil daftar riwayat audit verifikasi untuk satu pengajuan pendaftaran (terbaru ke terlama).
+ */
+function simba_get_log_verifikasi(mysqli $conn, int $id_pendaftaran): array {
+    if ($id_pendaftaran <= 0) {
+        return [];
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $logs = [];
+    $sql = "
+        SELECT l.*, u.nama_lengkap AS nama_admin
+        FROM log_verifikasi l
+        LEFT JOIN users u ON l.id_admin = u.id_user
+        WHERE l.id_pendaftaran = ?
+        ORDER BY l.id_log DESC
+    ";
+
+    $stmt = @mysqli_prepare($conn, $sql);
+    if (!$stmt) {
+        return [];
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_pendaftaran);
+    if (@mysqli_stmt_execute($stmt)) {
+        $res = mysqli_stmt_get_result($stmt);
+        while ($res && ($r = mysqli_fetch_assoc($res))) {
+            $logs[] = $r;
+        }
+    }
+
+    return $logs;
 }
 ?>

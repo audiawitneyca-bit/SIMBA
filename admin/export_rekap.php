@@ -9,6 +9,39 @@ if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     exit;
 }
 
+/**
+ * Sanitasi nilai sel CSV untuk mencegah CSV/Formula Injection di Excel, Calc, & Google Sheets.
+ * Nilai yang diawali '=', '+', '-', '@', tab, atau CR diamankan dengan prefiks kutip tunggal (').
+ */
+function simba_sanitize_csv_cell($value) {
+    if (is_int($value) || is_float($value)) {
+        return $value;
+    }
+
+    $str = (string) $value;
+    if ($str === '' || $str === '-') {
+        return $str;
+    }
+
+    $trimmed_left = ltrim($str, " \t\r\n");
+    if ($trimmed_left !== '' && in_array($trimmed_left[0], ['=', '+', '-', '@'], true)) {
+        return "'" . $str;
+    }
+
+    if (in_array($str[0], ["\t", "\r"], true)) {
+        return "'" . $str;
+    }
+
+    return $str;
+}
+
+/**
+ * Terapkan sanitasi CSV Injection pada seluruh kolom dalam satu baris data.
+ */
+function simba_sanitize_csv_row(array $row): array {
+    return array_map('simba_sanitize_csv_cell', $row);
+}
+
 $id_beasiswa = isset($_GET['id_beasiswa']) ? (int) $_GET['id_beasiswa'] : 0;
 $rows        = simba_get_rekap_penerima($conn, $id_beasiswa);
 
@@ -53,7 +86,7 @@ foreach ($rows as $r) {
     $tgl_daftar  = !empty($r['tanggal_daftar']) ? date('Y-m-d H:i', strtotime($r['tanggal_daftar'])) : '-';
     $tgl_verif   = !empty($r['updated_at']) ? date('Y-m-d H:i', strtotime($r['updated_at'])) : $tgl_daftar;
 
-    fputcsv($output, [
+    fputcsv($output, simba_sanitize_csv_row([
         $no++,
         $no_reg,
         $r['nama_lengkap'] ?? '-',
@@ -70,7 +103,7 @@ foreach ($rows as $r) {
         $tgl_daftar,
         $tgl_verif,
         $r['catatan_admin'] ?: '-'
-    ]);
+    ]));
 }
 
 fclose($output);

@@ -54,6 +54,24 @@ INSERT INTO `beasiswa` (`id_beasiswa`, `nama_beasiswa`, `penyelenggara`, `deskri
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `log_verifikasi`
+--
+
+CREATE TABLE `log_verifikasi` (
+  `id_log` int NOT NULL,
+  `id_pendaftaran` int NOT NULL,
+  `id_admin` int DEFAULT NULL,
+  `tahap_sebelum` varchar(40) DEFAULT NULL,
+  `tahap_sesudah` varchar(40) NOT NULL,
+  `status_sebelum` varchar(30) DEFAULT NULL,
+  `status_sesudah` varchar(30) NOT NULL,
+  `catatan` text,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `pendaftaran`
 --
 
@@ -131,6 +149,14 @@ ALTER TABLE `beasiswa`
   ADD PRIMARY KEY (`id_beasiswa`);
 
 --
+-- Indexes for table `log_verifikasi`
+--
+ALTER TABLE `log_verifikasi`
+  ADD PRIMARY KEY (`id_log`),
+  ADD KEY `id_pendaftaran` (`id_pendaftaran`),
+  ADD KEY `id_admin` (`id_admin`);
+
+--
 -- Indexes for table `pendaftaran`
 --
 ALTER TABLE `pendaftaran`
@@ -156,6 +182,12 @@ ALTER TABLE `beasiswa`
   MODIFY `id_beasiswa` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
+-- AUTO_INCREMENT for table `log_verifikasi`
+--
+ALTER TABLE `log_verifikasi`
+  MODIFY `id_log` int NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `pendaftaran`
 --
 ALTER TABLE `pendaftaran`
@@ -170,6 +202,13 @@ ALTER TABLE `users`
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `log_verifikasi`
+--
+ALTER TABLE `log_verifikasi`
+  ADD CONSTRAINT `log_verifikasi_ibfk_1` FOREIGN KEY (`id_pendaftaran`) REFERENCES `pendaftaran` (`id_pendaftaran`) ON DELETE CASCADE,
+  ADD CONSTRAINT `log_verifikasi_ibfk_2` FOREIGN KEY (`id_admin`) REFERENCES `users` (`id_user`) ON DELETE SET NULL;
 
 --
 -- Constraints for table `pendaftaran`
