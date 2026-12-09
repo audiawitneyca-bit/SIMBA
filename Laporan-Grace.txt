@@ -1,3 +1,6 @@
 Nama: Grace Josephine
-Peran: Frontend Developer & UI/UX Designer
-Kegiatan Minggu Lalu: Membuat repositori GitHub untuk tim, mengatur collaborators, dan menyusun kerangka awal database MySQL.
+Peran: Frontend Developer & UI/UX Designer (Branch: Frontend-(Grace))
+Ringkasan Kegiatan:
+- Merancang dan menyempurnakan antarmuka landing page, autentikasi, portal mahasiswa, dan panel admin SIMBA dengan identitas visual konsisten (palet ungu-oranye).
+- Membangun halaman penuh formulir pendaftaran (pages/daftar_beasiswa.php), halaman monitoring status 5 tahap (pages/monitoring_status.php), dan ruang kerja screening berkas admin dengan pratinjau dokumen & lightbox zoom (pages/screening_berkas.php).
+- Mengembangkan halaman cetak print-friendly Bukti Lolos Seleksi (pages/cetak_bukti.php) untuk pendaftar Diterima dan halaman Cetak Rekap Penerima (pages/cetak_rekap.php) untuk handover Admin ke Instansi Penyelenggara, lengkap dengan field Asal Universitas dan cache-busting CSS.

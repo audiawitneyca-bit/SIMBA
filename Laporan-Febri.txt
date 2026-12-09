@@ -1,3 +1,6 @@
 Nama: Febrianti Arini
-Peran: System Analyst & Quality Assurance
-Kegiatan Minggu Lalu: Membuat repositori GitHub untuk tim, mengatur collaborators, dan menyusun kerangka awal database MySQL.
+Peran: System Analyst & Quality Assurance (Branch: qa-docs(Febri))
+Ringkasan Kegiatan:
+- Merumuskan arsitektur alur sistem end-to-end SIMBA sebagai Penyalur & Pengelola Beasiswa Terpusat beserta batasan aktor (Admin SIMBA, Pendaftar Mahasiswa, dan Instansi Penyelenggara eksternal).
+- Menyusun dokumentasi lengkap di docs/alur-sistem-simba.md dan skenario QA lintas OS (MAMP macOS & Laragon Windows) TC-01 s/d TC-12 di docs/qa-test-cases.md.
+- Melakukan verifikasi QA menyeluruh: validasi sintaks 26 file PHP (0 error), pengecekan case-sensitivity & broken link (0 mismatch), bebas merge conflict, dan sinkronisasi laporan tim.
