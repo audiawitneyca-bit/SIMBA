@@ -29,10 +29,10 @@ flowchart TD
     B1 --> U1["Pendaftar Registrasi / Login<br/>(Manual / Google OAuth)"]
     U1 --> U2["Lengkapi Profil Akademik<br/>(NIM, Universitas, Jenjang, Jurusan, Semester, IPK)"]
     U2 --> U3["Eksplorasi & Filter Beasiswa<br/>(Jenjang, Jurusan, Kuota, Pencarian)"]
-    U3 --> U4["Isi Formulir Penuh & Upload Berkas<br/>(pages/daftar_beasiswa.php: KTM, Transkrip, Pendukung)"]
+    U3 --> U4["Isi Formulir Penuh & Upload Berkas<br/>(pages/daftar_beasiswa.php: Validasi Kuota & File)"]
     U4 --> U5["Masuk Tahap: Screening Berkas<br/>(pages/monitoring_status.php)"]
 
-    U5 --> V1["Admin Screening Dokumen & Tahapan<br/>(pages/verifikasi_pendaftar.php & screening_berkas.php)"]
+    U5 --> V1["Admin Screening Dokumen & Tahapan<br/>(Catat Audit Trail otomatis ke log_verifikasi)"]
     V1 --> V2{"Keputusan Verifikasi Admin"}
 
     V2 -- "Perlu Revisi + Catatan" --> R1["Notifikasi Revisi di Dasbor Pendaftar"]
@@ -75,10 +75,10 @@ Setiap pengajuan pendaftaran dipantau melalui **5 tahapan terstruktur** (`config
 | `index.php` | Publik / Semua | Landing page katalog program beasiswa aktif & unggulan (`is_unggulan`). |
 | `auth/proses_login.php`, `auth/google_callback.php` | Publik | Login manual (`password_verify`) & Google OAuth 2.0 (aman di macOS MAMP & Windows Laragon). |
 | `pages/dashboard_pendaftar.php` | `pendaftar` | Ringkasan profil akademik, katalog & filter beasiswa, riwayat lamaran, catatan admin, dan tombol **Cetak Bukti Lolos** (`Diterima`). |
-| `pages/daftar_beasiswa.php`, `pendaftar/proses_daftar.php` | `pendaftar` | Halaman penuh formulir pendaftaran & revisi berkas, pre-fill profil, validasi file (`PDF/JPG/PNG`, maks `2 MB`), proteksi *anti double-apply* & *anti double-submit*. |
+| `pages/daftar_beasiswa.php`, `pendaftar/proses_daftar.php` | `pendaftar` | Halaman penuh formulir pendaftaran & revisi berkas, pre-fill profil, validasi file (`PDF/JPG/PNG`, maks `2 MB`), validasi batas sisa kuota (`simba_get_sisa_kuota()`), proteksi *anti double-apply* & *anti double-submit*. |
 | `pages/monitoring_status.php` | `pendaftar` | Tracker visual 5 tahap seleksi, status screening per dokumen, catatan admin, tombol revisi/cetak bukti lolos. |
 | `pages/cetak_bukti.php` | `pendaftar` (Pemilik + `Diterima`) | Surat/tiket resmi **Bukti Lolos Seleksi** print-friendly; divalidasi di backend (`id_user` + `status = 'diterima'`). |
 | `pages/dashboard_admin.php`, `pages/kelola_beasiswa.php` | `admin` | Ringkasan 5 metrik utama & CRUD program beasiswa (termasuk `penyelenggara`, `deadline`, `status`, `is_unggulan`). |
-| `pages/verifikasi_pendaftar.php`, `pages/screening_berkas.php`, `admin/proses_verifikasi.php` | `admin` | Filter pelamar (program, tahap, status, pencarian), pratinjau dokumen inline + lightbox zoom, kontrol tahapan & catatan/instruksi admin. |
-| `pages/cetak_rekap.php`, `admin/export_rekap.php` | `admin` | Rekap cetak PDF & unduh CSV (UTF-8 BOM) khusus pendaftar berstatus `Diterima` dengan filter per program untuk *handover* ke Instansi Penyelenggara. |
+| `pages/verifikasi_pendaftar.php`, `pages/screening_berkas.php`, `admin/proses_verifikasi.php` | `admin` | Filter pelamar (program, tahap, status, pencarian), pratinjau dokumen inline + lightbox zoom, kontrol tahapan, catatan/instruksi admin, serta pencatatan **Audit Trail otomatis (`log_verifikasi`)** setiap perubahan. |
+| `pages/cetak_rekap.php`, `admin/export_rekap.php` | `admin` | Rekap cetak PDF & unduh CSV (UTF-8 BOM + sanitasi anti *CSV/Formula Injection*) khusus pendaftar berstatus `Diterima` dengan filter per program untuk *handover* ke Instansi Penyelenggara. |
 | `uploads/.htaccess` | Server | Memblokir eksekusi skrip (`.php`, `.sh`, `.exe`, dll.) dan menonaktifkan directory listing di folder `uploads/`. |
