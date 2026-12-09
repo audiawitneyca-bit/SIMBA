@@ -1,11 +1,14 @@
 <?php
 session_start();
 require_once '../config/koneksi.php';
+require_once '../config/tahap_helper.php';
 
 if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
     header("Location: login.php");
     exit;
 }
+
+simba_ensure_verifikasi_schema($conn);
 
 // Query daftar beasiswa beserta jumlah pendaftarnya
 $data_beasiswa = mysqli_query($conn, "

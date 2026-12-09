@@ -89,6 +89,10 @@ $q_terbaru = mysqli_query($conn, "
                     <span class="notif-badge"><?= $jml_notif_baru ?></span>
                 <?php endif; ?>
             </a>
+            <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima Beasiswa">
+                <i class="ri-file-chart-line"></i>
+                <span class="sidebar-text">Rekap Penerima</span>
+            </a>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
             <a href="../index.php" class="menu-item" title="Lihat Beranda">
@@ -180,7 +184,7 @@ $q_terbaru = mysqli_query($conn, "
                     </div>
                 </div>
 
-                <div class="summary-grid-two">
+                <div class="summary-grid">
                     <a href="kelola_beasiswa.php" class="beasiswa-card" style="text-decoration: none;">
                         <div class="b-card-top">
                             <div class="summary-icon icon-orange"><i class="ri-add-box-fill"></i></div>
@@ -197,8 +201,18 @@ $q_terbaru = mysqli_query($conn, "
                             <span class="deadline-pill">Seleksi Berkas</span>
                         </div>
                         <h3>Verifikasi Pendaftaran Mahasiswa</h3>
-                        <p class="b-desc">Tinjau berkas KTM, transkrip nilai, dan IPK pelamar, lalu tetapkan status (Diterima, Revisi, atau Ditolak) beserta catatan.</p>
+                        <p class="b-desc">Tinjau berkas KTM, transkrip nilai, dan IPK pelamar, lalu tetapkan status (Diterima, Revisi, atau Ditolak) beserta instruksi.</p>
                         <span class="btn btn-orange w-100">Buka Verifikasi Pendaftar <i class="ri-arrow-right-line"></i></span>
+                    </a>
+
+                    <a href="cetak_rekap.php" class="beasiswa-card" style="text-decoration: none;">
+                        <div class="b-card-top">
+                            <div class="summary-icon icon-green"><i class="ri-printer-fill"></i></div>
+                            <span class="kuota-pill">Handover Penyelenggara</span>
+                        </div>
+                        <h3>Rekap &amp; Export Penerima</h3>
+                        <p class="b-desc">Cetak berita acara atau unduh file CSV daftar penerima berstatus Diterima untuk diserahkan ke Instansi Penyelenggara.</p>
+                        <span class="btn btn-outline-purple w-100">Buka Rekap Penerima <i class="ri-arrow-right-line"></i></span>
                     </a>
                 </div>
             </section>

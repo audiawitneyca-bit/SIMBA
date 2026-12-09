@@ -13,13 +13,14 @@ simba_ensure_verifikasi_schema($conn);
 $id_user = (int) $_SESSION['id_user'];
 
 // Ambil data profil akademik pendaftar
-$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, jenjang, jurusan, ipk, semester, no_hp FROM users WHERE id_user = ?");
+$stmt_user = mysqli_prepare($conn, "SELECT nama_lengkap, email, nim, universitas, jenjang, jurusan, ipk, semester, no_hp FROM users WHERE id_user = ?");
 mysqli_stmt_bind_param($stmt_user, "i", $id_user);
 mysqli_stmt_execute($stmt_user);
 $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'nama_lengkap' => $_SESSION['nama'],
     'email'        => '',
     'nim'          => '',
+    'universitas'  => '',
     'jenjang'      => '',
     'jurusan'      => '',
     'ipk'          => '',
@@ -27,8 +28,15 @@ $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'no_hp'        => ''
 ];
 
-// Ambil daftar program beasiswa
-$beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa DESC");
+// Ambil daftar program beasiswa (defensif untuk semua versi tabel DB)
+try {
+    $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa DESC");
+    if (!$beasiswa) {
+        $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa DESC");
+    }
+} catch (mysqli_sql_exception $e) {
+    $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa DESC");
+}
 $list_beasiswa = [];
 $opsi_jenjang  = [];
 $opsi_jurusan  = [];
@@ -217,6 +225,7 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                         <p><?= $profil_lengkap ? 'Data akademikmu sudah tersimpan dan siap digunakan untuk pendaftaran beasiswa.' : 'Lengkapi NIM, jenjang, jurusan, dan IPK terakhirmu agar proses pendaftaran lebih cepat.' ?></p>
                         <div class="profile-chips">
                             <span class="profile-chip">NIM: <?= htmlspecialchars($profil_user['nim'] ?: 'Belum diisi') ?></span>
+                            <span class="profile-chip">Universitas: <?= htmlspecialchars($profil_user['universitas'] ?: 'Belum diisi') ?></span>
                             <span class="profile-chip">Jenjang: <?= htmlspecialchars($profil_user['jenjang'] ?: 'Belum diisi') ?></span>
                             <span class="profile-chip">Jurusan: <?= htmlspecialchars($profil_user['jurusan'] ?: 'Belum diisi') ?></span>
                             <span class="profile-chip">Semester: <?= !empty($profil_user['semester']) ? htmlspecialchars((string)$profil_user['semester']) : '-' ?></span>
@@ -495,6 +504,11 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                                        class="status-badge badge-revisi" style="text-decoration:none;">
                                                         <i class="ri-upload-2-line"></i> Perbaiki Berkas
                                                     </a>
+                                                <?php elseif ($status_raw === 'diterima'): ?>
+                                                    <a href="cetak_bukti.php?id=<?= (int)$r['id_pendaftaran'] ?>"
+                                                       class="btn btn-orange" style="padding: 6px 13px; font-size:0.78rem; border-radius:50px;">
+                                                        <i class="ri-printer-line"></i> Cetak Bukti Lolos
+                                                    </a>
                                                 <?php else: ?>
                                                     <span style="font-size:0.78rem; color:var(--text-muted);">
                                                         <?= !empty($r['tanggal_daftar']) ? date('d M Y', strtotime($r['tanggal_daftar'])) : '-' ?>
@@ -529,10 +543,17 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             <p class="modal-desc">Lengkapi biodata akademikmu agar mempermudah verifikasi oleh panitia beasiswa.</p>
 
             <form action="../pendaftar/proses_profil.php" method="POST">
-                <div class="dash-form-group">
-                    <label for="profNama">Nama Lengkap</label>
-                    <input type="text" id="profNama" name="nama_lengkap" class="dash-input"
-                           value="<?= htmlspecialchars($profil_user['nama_lengkap']) ?>" required>
+                <div class="form-grid-2">
+                    <div class="dash-form-group">
+                        <label for="profNama">Nama Lengkap</label>
+                        <input type="text" id="profNama" name="nama_lengkap" class="dash-input"
+                               value="<?= htmlspecialchars($profil_user['nama_lengkap']) ?>" required>
+                    </div>
+                    <div class="dash-form-group">
+                        <label for="profUniversitas">Asal Universitas / Perguruan Tinggi</label>
+                        <input type="text" id="profUniversitas" name="universitas" class="dash-input"
+                               value="<?= htmlspecialchars($profil_user['universitas'] ?? '') ?>" placeholder="Contoh: Universitas Katolik Soegijapranata">
+                    </div>
                 </div>
 
                 <div class="form-grid-2">
