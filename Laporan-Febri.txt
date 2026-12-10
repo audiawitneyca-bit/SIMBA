@@ -1,7 +1,7 @@
 Nama: Febrianti Arini
 Peran: System Analyst & Quality Assurance (Branch: qa-docs(Febri))
 Ringkasan Kegiatan:
-- Merumuskan arsitektur alur sistem end-to-end SIMBA sebagai Penyalur & Pengelola Beasiswa Terpusat beserta batasan aktor (Admin SIMBA, Pendaftar Mahasiswa, dan Instansi Penyelenggara eksternal).
-- Melengkapi README.md (panduan instalasi lintas OS MAMP macOS & Laragon Windows, daftar fitur per aktor, struktur folder, dan pembagian peran tim) serta memperbarui docs/alur-sistem-simba.md.
-- Melakukan audit QA terhadap integrasi backend Witney (PR #15: log_verifikasi, validasi sisa kuota, proteksi CSV injection) — 26/26 file PHP lulus php -l, 0 broken link/case-mismatch, 0 merge conflict.
-- Menyusun dan memperbarui skenario uji TC-01 s/d TC-15 di docs/qa-test-cases.md termasuk catatan temuan layout/tumpang tindih CSS untuk ditindaklanjuti pada branch Frontend-(Grace).
+- Memperbarui arsitektur dokumentasi ekosistem 3 Aktor SIMBA (Mahasiswa, Provider Beasiswa, Admin SIMBA) pada docs/alur-sistem-simba.md dan README.md.
+- Mendokumentasikan Model Pendapatan Portal Provider (hanya tampil setelah login Provider) dengan aturan 1 Instansi = 1 Program Beasiswa & harga maks Rp 200.000/batch: Model #4 Paket Reguler Batch (Rp 100.000/batch), Model #2 Paket Unggulan Batch All-In (Rp 200.000/batch atau upgrade +Rp 100.000), serta alur aktivasi berbasis MOU/administrasi di luar sistem yang dikonfirmasi Admin SIMBA pada Review Beasiswa -> Tab Konfirmasi Paket Provider.
+- Melakukan audit QA menyeluruh pasca integrasi PR #17-#20: 37/37 file PHP lulus php -l, 0 broken link/case-mismatch, dan 0 merge conflict marker.
+- Menambahkan skenario QA TC-16 s/d TC-19 di docs/qa-test-cases.md (proteksi akses pages/paket_provider.php, pengajuan paket 100k/200k, aktivasi Admin & otomatisasi is_unggulan = 1, serta validasi aturan 1 Instansi = 1 Program Beasiswa) dan memperbarui docs/laporan-febri.md.

@@ -1,70 +1,73 @@
-# Alur Sistem, Batasan Aktor & Arsitektur End-to-End — SIMBA
+# Alur Sistem, Ekosistem 3 Aktor & Model Pendapatan Provider — SIMBA
 
 **Proyek:** SIMBA (Sistem Informasi Manajemen Beasiswa)  
 **Disusun oleh:** Febrianti Arini (24.N1.0007) — System Analyst & Quality Assurance  
-**Posisi Sistem:** Penyalur & Pengelola Beasiswa Terpusat (Satu Pintu)
+**Arsitektur:** Ekosistem Portal Beasiswa 3 Aktor (Mahasiswa, Provider Beasiswa, & Admin SIMBA)
 
 ---
 
-## 1. Konsep Bisnis & Batasan Aktor (Scope)
+## 1. Ekosistem 3 Aktor & Batasan Hak Akses
 
-**SIMBA** berperan sebagai **portal penyalur dan pengelola beasiswa terpusat** yang menghimpun berbagai program beasiswa dari beragam instansi mitra/penyelenggara dan mengelolanya dalam satu pintu seleksi administrasi yang transparan.
+SIMBA beroperasi sebagai **platform infrastruktur seleksi beasiswa terpusat** dengan pembagian peran tegas untuk **3 aktor login**:
 
-| Pihak | Status Login | Peran & Tanggung Jawab |
+| Aktor | Role Login | Peran & Tanggung Jawab |
 | :--- | :--- | :--- |
-| **1. Admin (Tim SIMBA — Penyalur & Verifikator)** | **Aktor Login** (`role = admin`) | Menginput, mengedit, menutup, menghapus, dan menandai program beasiswa unggulan (termasuk instansi penyelenggara, kuota, dan deadline); melakukan screening dokumen unggahan pendaftar (KTM, Transkrip, Dokumen Pendukung); memperbarui tahapan verifikasi (`Screening` → `Verifikasi Akademik` → `Seleksi Akhir` → `Pengumuman`); menetapkan keputusan (`Menunggu`, `Revisi`, `Diterima`, `Ditolak`) beserta **Catatan/Instruksi Lanjutan**; serta mencetak/mengekspor **Rekap Penerima (`Diterima`)** untuk diserahkan (*handover*) ke Instansi Penyelenggara. |
-| **2. Pendaftar (Mahasiswa)** | **Aktor Login** (`role = pendaftar`) | Melihat program di beranda, melakukan registrasi/login (manual atau Google OAuth 2.0), melengkapi profil akademik (NIM, Universitas, Jenjang, Jurusan, Semester, IPK, No. HP), mengisi formulir pendaftaran penuh (`daftar_beasiswa.php`) dan mengunggah berkas syarat, memantau progres tahapan & catatan admin secara real-time di `monitoring_status.php`, mengirim perbaikan berkas jika berstatus `Revisi`, serta mencetak **Bukti Lolos Seleksi** (`cetak_bukti.php`) apabila status `Diterima`. |
-| **3. Instansi Penyelenggara / Mitra** | **Pihak Eksternal (BUKAN Aktor Login)** | Tidak memiliki akun login di sistem SIMBA. Penyerahan informasi program dan kerja sama dilakukan di luar sistem kepada Admin SIMBA. Sistem SIMBA berakhir pada tahap **Handover**: Admin menyerahkan Rekap Penerima resmi (PDF/CSV), sedangkan Pendaftar membawa **Bukti Lolos Seleksi** dari SIMBA untuk proses daftar ulang dan pencairan dana di Instansi Penyelenggara. |
+| **1. Pendaftar (Mahasiswa)** | `pendaftar` | Registrasi/login (manual atau Google OAuth 2.0), melengkapi profil akademik (`NIM`, `Universitas`, `Jenjang`, `Jurusan`, `Semester`, `IPK`, `No. HP`), eksplorasi & filter program beasiswa yang sudah disetujui tayang, mengisi formulir pendaftaran penuh (`pages/daftar_beasiswa.php`) + unggah berkas (KTM, Transkrip, Dokumen Pendukung), memantau progres tahapan custom & Audit Trail (`pages/monitoring_status.php`), memperbaiki berkas saat `Revisi`, serta mencetak **Bukti Lolos Seleksi** (`pages/cetak_bukti.php`) apabila berstatus `Diterima`. |
+| **2. Provider Beasiswa (Instansi Penyelenggara)** | `provider` | Mendaftar & login sebagai Provider (tersedia akun demo `goindonesia@gmail.com`), melengkapi **Profil & Legalitas Anti-SCAM** (`pages/profil_provider.php`), memilih & mengajukan **Paket Layanan Provider** (`pages/paket_provider.php`, hanya tampil setelah login Provider), mengajukan **maksimal 1 Program Beasiswa aktif per instansi** lengkap dengan **Custom Tahapan Seleksi** (`pages/kelola_beasiswa_provider.php`), melakukan **Screening Berkas & Keputusan Seleksi** pelamar programnya sendiri (`pages/seleksi_pendaftar_provider.php` & `pages/screening_berkas.php`), serta mencetak/mengekspor **Rekap Penerima (PDF/CSV)** khusus program miliknya. |
+| **3. Admin SIMBA (Pengelola & Kurator Platform)** | `admin` | Memantau statistik ekosistem 3 aktor (`pages/dashboard_admin.php`), melakukan **Kurasi Legalitas & Review Pengajuan Beasiswa Provider** (`pages/review_beasiswa_admin.php` → `admin/proses_review_beasiswa.php`), melakukan **Konfirmasi Aktivasi Paket Provider** pada tab `Review Beasiswa -> Tab Konfirmasi Paket Provider` (`admin/proses_paket_admin.php`), mengelola katalog program & memantau progres seleksi pendaftar secara *read-only* (`pages/verifikasi_pendaftar.php`), serta mencetak/export rekap penerima lintas program. |
 
 ---
 
-## 2. Flowchart Alur End-to-End Sistem SIMBA
+## 2. Model Bisnis & Monetisasi Resmi Portal Provider
+
+Untuk menjaga kualitas layanan sekaligus tetap terjangkau bagi kampus, yayasan, komunitas, maupun instansi mitra, SIMBA menerapkan **aturan bisnis 1 Instansi = 1 Program Beasiswa Aktif** dengan batas harga maksimal **Rp 200.000/batch**. Menu dan informasi harga paket **hanya tampil di dalam Portal Provider setelah instansi mendaftar dan login sebagai `provider`** (tidak ditampilkan kepada mahasiswa/publik).
+
+### Rincian Paket Layanan (Katalog `simba_get_paket_catalog()`)
+
+| Model Pendapatan | Nama Paket (`kode_paket`) | Harga | Cakupan Fitur Utama |
+| :--- | :--- | :--- | :--- |
+| **Model #4 — Sewa Infrastruktur Sistem per Batch** | **Paket Reguler Batch** (`reguler`) | **Rp 100.000** / batch | • Maksimal **1 Program Beasiswa aktif** per instansi.<br>• Custom rangkaian tahapan seleksi mandiri (`beasiswa_tahap`).<br>• Formulir pendaftaran penuh & upload KTM, Transkrip, Dokumen Pendukung.<br>• Dashboard Screening Berkas, Catatan Revisi, & Audit Trail otomatis (`log_verifikasi`).<br>• Cetak Bukti Lolos PDF mahasiswa & Export Rekap Penerima CSV (proteksi CSV Injection).<br>• Penayangan program di daftar reguler portal SIMBA. |
+| **Model #2 — Slot Beasiswa Unggulan (All-In)** | **Paket Unggulan Batch (All-In)** (`unggulan`) | **Rp 200.000** / batch | • Seluruh fitur **Paket Reguler Batch** (1 Instansi = 1 Program Beasiswa).<br>• Aktivasi otomatis sorotan **`is_unggulan = 1`** pada program milik instansi.<br>• Posisi teratas di beranda SIMBA dengan kartu sorotan khusus & pita **"Paling Banyak Diminati"**.<br>• Prioritas review legalitas & program oleh Admin SIMBA. |
+| **Opsi Upgrade (Model #4 → Model #2)** | **Upgrade Slot Beasiswa Unggulan** (`upgrade_unggulan`) | **+Rp 100.000** *(total tetap Rp 200.000)* | • Khusus Provider yang sudah berstatus `paket_aktif = 'reguler'`.<br>• Mengaktifkan `is_unggulan = 1` dan pita **"Paling Banyak Diminati"** pada program beasiswa milik instansi cukup dengan membayar selisih Rp 100.000. |
+
+### Alur Aktivasi Paket Berbasis MOU / Administrasi (Offline Verification → Admin Confirm)
+1. **Pengajuan di Portal Provider:** Instansi login sebagai `provider` → membuka `pages/paket_provider.php` → memilih **Paket Reguler Batch (Rp 100.000)**, **Paket Unggulan Batch All-In (Rp 200.000)**, atau **Upgrade Slot Unggulan (+Rp 100.000)** disertai catatan opsional → dikirim ke `provider/proses_paket_provider.php`.
+2. **Pencatatan Order:** Sistem menyimpan pengajuan ke tabel `provider_paket_orders` dengan `status_order = 'menunggu_konfirmasi'` (mencegah duplikasi order pending dan memvalidasi transisi paket).
+3. **MOU & Administrasi di Luar Sistem:** Provider menyelesaikan penandatanganan MOU / konfirmasi administrasi pembayaran bersama Tim SIMBA di luar sistem (tanpa payment gateway rumit agar alur jelas dan mudah diaudit).
+4. **Konfirmasi oleh Admin SIMBA:** Admin login → membuka **`Review Beasiswa -> Tab Konfirmasi Paket Provider`** (`pages/review_beasiswa_admin.php?tab=paket`) → meninjau pengajuan paket dan klik **Aktifkan** (atau **Tolak** dengan catatan) melalui `admin/proses_paket_admin.php`.
+5. **Sinkronisasi Atomik (Database Transaction):** Saat Admin mengaktifkan paket:
+   - `provider_paket_orders.status_order` berubah menjadi `'aktif'` beserta `id_admin_verifikator` dan `catatan_admin`.
+   - `provider_profiles.paket_aktif` diperbarui (`'reguler'` atau `'unggulan'`) beserta stempel waktu `paket_aktif_sejak`.
+   - Khusus **Paket Unggulan** atau **Upgrade Unggulan**, sistem **otomatis menyalakan `beasiswa.is_unggulan = 1`** pada program beasiswa milik instansi tersebut (dan saat program baru diajukan kemudian, `is_unggulan` juga otomatis bernilai `1`).
+
+---
+
+## 3. Flowchart Alur End-to-End Ekosistem 3 Aktor & Paket Provider
 
 ```mermaid
 flowchart TD
-    EXT1["Instansi Penyelenggara (Eksternal)<br/>Menyerahkan Info Program ke Admin SIMBA"] --> A1
-    A1["Admin Login<br/>(pages/login.php)"] --> A2["Input & Publikasi Program Beasiswa<br/>(pages/kelola_beasiswa.php)"]
-    A2 --> B1["Program Tampil di Beranda & Katalog<br/>(index.php & dashboard_pendaftar.php)"]
+    P0["Provider Registrasi & Login<br/>(pages/register.php -> role: provider)"] --> P1["Lengkapi Profil & Legalitas Anti-SCAM<br/>(pages/profil_provider.php)"]
+    P1 --> PK1["Pilih Paket Layanan di Portal Provider<br/>(pages/paket_provider.php)<br/>Reguler Rp 100.000 / Unggulan Rp 200.000"]
+    PK1 --> PK2["Order Tercatat: menunggu_konfirmasi<br/>(provider_paket_orders)"]
+    PK2 --> MOU["Konfirmasi MOU & Administrasi<br/>di Luar Sistem dengan Tim SIMBA"]
+    MOU --> ADM_PK["Admin SIMBA Konfirmasi di<br/>Review Beasiswa -> Tab Konfirmasi Paket Provider<br/>(admin/proses_paket_admin.php)"]
+    ADM_PK -- "Aktifkan Paket" --> PK_OK["provider_profiles.paket_aktif = reguler / unggulan<br/>(Jika Unggulan: otomatis is_unggulan = 1)"]
 
-    B1 --> U1["Pendaftar Registrasi / Login<br/>(Manual / Google OAuth)"]
-    U1 --> U2["Lengkapi Profil Akademik<br/>(NIM, Universitas, Jenjang, Jurusan, Semester, IPK)"]
-    U2 --> U3["Eksplorasi & Filter Beasiswa<br/>(Jenjang, Jurusan, Kuota, Pencarian)"]
-    U3 --> U4["Isi Formulir Penuh & Upload Berkas<br/>(pages/daftar_beasiswa.php: Validasi Kuota & File)"]
-    U4 --> U5["Masuk Tahap: Screening Berkas<br/>(pages/monitoring_status.php)"]
+    P1 --> B1["Provider Ajukan Program + Custom Tahapan<br/>(pages/kelola_beasiswa_provider.php)<br/>Aturan: 1 Instansi = 1 Program Beasiswa"]
+    PK_OK -.-> B1
+    B1 --> ADM_RV["Admin SIMBA Review Legalitas & Program<br/>(pages/review_beasiswa_admin.php)"]
+    ADM_RV -- "Disetujui" --> PUB["Program Tayang di Beranda & Katalog<br/>(index.php & dashboard_pendaftar.php)<br/>Unggulan tampil teratas + pita Paling Banyak Diminati"]
 
-    U5 --> V1["Admin Screening Dokumen & Tahapan<br/>(Catat Audit Trail otomatis ke log_verifikasi)"]
-    V1 --> V2{"Keputusan Verifikasi Admin"}
+    PUB --> U1["Mahasiswa Login -> Daftar Halaman Penuh<br/>(pages/daftar_beasiswa.php)<br/>Validasi File, Anti Double-Apply & Sisa Kuota"]
+    U1 --> S1["Provider Screening Berkas & Tahapan Custom<br/>(pages/seleksi_pendaftar_provider.php & screening_berkas.php)<br/>Otomatis Catat Audit Trail log_verifikasi"]
 
-    V2 -- "Perlu Revisi + Catatan" --> R1["Notifikasi Revisi di Dasbor Pendaftar"]
-    R1 --> R2["Pendaftar Unggah Ulang Perbaikan<br/>(daftar_beasiswa.php?revisi=ID)"]
-    R2 --> V1
-
-    V2 -- "Lanjut Tahap" --> V3["Verifikasi Akademik -> Seleksi Akhir"]
-    V3 --> V2
-
-    V2 -- "Ditolak + Alasan" --> T1["Pengumuman: Ditolak + Catatan Admin<br/>(monitoring_status.php)"]
-    T1 --> END1(["Selesai"])
-
-    V2 -- "Diterima + Instruksi Lanjutan" --> L1["Pengumuman: Diterima + Catatan/Instruksi<br/>(dashboard_pendaftar.php & monitoring_status.php)"]
-    L1 --> L2["Pendaftar Cetak Bukti Lolos Seleksi<br/>(pages/cetak_bukti.php -> PDF)"]
-    L1 --> H1["Admin Cetak / Export CSV Rekap Penerima<br/>(pages/cetak_rekap.php & admin/export_rekap.php)"]
-
-    L2 --> EXT2["HANDOVER KE INSTANSI PENYELENGGARA (Eksternal)<br/>Admin serahkan Rekap Penerima & Mahasiswa bawa Bukti Lolos<br/>untuk Daftar Ulang / Pencairan Dana"]
-    H1 --> EXT2
-    EXT2 --> END2(["Selesai"])
+    S1 --> DEC{"Keputusan Seleksi Provider"}
+    DEC -- "Revisi + Catatan" --> REV["Mahasiswa Unggah Ulang Perbaikan<br/>(daftar_beasiswa.php?revisi=ID)"]
+    REV --> S1
+    DEC -- "Ditolak + Alasan" --> TOLAK["Pengumuman Ditolak di monitoring_status.php"]
+    DEC -- "Diterima + Instruksi" --> TERIMA["Pengumuman Diterima + Cetak Bukti Lolos PDF<br/>(pages/cetak_bukti.php)"]
+    TERIMA --> REKAP["Provider / Admin Cetak Rekap & Export CSV<br/>(pages/cetak_rekap.php & admin/export_rekap.php)"]
 ```
-
----
-
-## 3. Tahapan Verifikasi & Screening Berkas
-
-Setiap pengajuan pendaftaran dipantau melalui **5 tahapan terstruktur** (`config/tahap_helper.php`):
-
-1. **Tahap 1 — Pendaftaran:** Pengajuan dan berkas syarat berhasil diterima sistem.
-2. **Tahap 2 — Screening Berkas:** Admin memeriksa keabsahan dokumen **KTM**, **Transkrip Nilai**, dan **Dokumen Pendukung** (jika ada) secara langsung melalui pratinjau gambar/PDF di `pages/screening_berkas.php`.
-3. **Tahap 3 — Verifikasi Akademik:** Validasi IPK, universitas, jenjang, jurusan, semester, serta motivasi/esai pendaftar.
-4. **Tahap 4 — Seleksi Akhir:** Pemeringkatan dan penentuan penerima sesuai kuota program beasiswa.
-5. **Tahap 5 — Pengumuman:** Keputusan final ditetapkan (`Diterima` / `Ditolak`) disertai **Catatan/Instruksi Admin**.
 
 ---
 
@@ -72,13 +75,13 @@ Setiap pengajuan pendaftaran dipantau melalui **5 tahapan terstruktur** (`config
 
 | Modul / File | Aktor Diizinkan | Fungsi & Proteksi Utama |
 | :--- | :--- | :--- |
-| `index.php` | Publik / Semua | Landing page katalog program beasiswa aktif & unggulan (`is_unggulan`). |
-| `auth/proses_login.php`, `auth/google_callback.php` | Publik | Login manual (`password_verify`) & Google OAuth 2.0 (aman di macOS MAMP & Windows Laragon). |
-| `pages/dashboard_pendaftar.php` | `pendaftar` | Ringkasan profil akademik, katalog & filter beasiswa, riwayat lamaran, catatan admin, dan tombol **Cetak Bukti Lolos** (`Diterima`). |
-| `pages/daftar_beasiswa.php`, `pendaftar/proses_daftar.php` | `pendaftar` | Halaman penuh formulir pendaftaran & revisi berkas, pre-fill profil, validasi file (`PDF/JPG/PNG`, maks `2 MB`), validasi batas sisa kuota (`simba_get_sisa_kuota()`), proteksi *anti double-apply* & *anti double-submit*. |
-| `pages/monitoring_status.php` | `pendaftar` | Tracker visual 5 tahap seleksi, status screening per dokumen, catatan admin, tombol revisi/cetak bukti lolos. |
-| `pages/cetak_bukti.php` | `pendaftar` (Pemilik + `Diterima`) | Surat/tiket resmi **Bukti Lolos Seleksi** print-friendly; divalidasi di backend (`id_user` + `status = 'diterima'`). |
-| `pages/dashboard_admin.php`, `pages/kelola_beasiswa.php` | `admin` | Ringkasan 5 metrik utama & CRUD program beasiswa (termasuk `penyelenggara`, `deadline`, `status`, `is_unggulan`). |
-| `pages/verifikasi_pendaftar.php`, `pages/screening_berkas.php`, `admin/proses_verifikasi.php` | `admin` | Filter pelamar (program, tahap, status, pencarian), pratinjau dokumen inline + lightbox zoom, kontrol tahapan, catatan/instruksi admin, serta pencatatan **Audit Trail otomatis (`log_verifikasi`)** setiap perubahan. |
-| `pages/cetak_rekap.php`, `admin/export_rekap.php` | `admin` | Rekap cetak PDF & unduh CSV (UTF-8 BOM + sanitasi anti *CSV/Formula Injection*) khusus pendaftar berstatus `Diterima` dengan filter per program untuk *handover* ke Instansi Penyelenggara. |
-| `uploads/.htaccess` | Server | Memblokir eksekusi skrip (`.php`, `.sh`, `.exe`, dll.) dan menonaktifkan directory listing di folder `uploads/`. |
+| `index.php` | Publik / Semua | Landing page katalog program `disetujui`, sorotan `is_unggulan` + pita *"Paling Banyak Diminati"*, dan rangkaian tahapan custom. |
+| `auth/proses_login.php`, `auth/proses_register.php`, `auth/google_callback.php` | Publik | Autentikasi 3 peran (`pendaftar`, `provider`, `admin`) & Google OAuth 2.0 aman lintas OS (macOS MAMP & Windows Laragon). |
+| `pages/dashboard_pendaftar.php`, `pages/daftar_beasiswa.php`, `pendaftar/proses_daftar.php` | `pendaftar` | Katalog, filter (Jenjang, Jurusan, Kuota, Reset Filter), sisa kuota real-time, formulir pendaftaran penuh, validasi upload `PDF/JPG/PNG` ≤ 2 MB, anti *double-apply*, & mode revisi. |
+| `pages/monitoring_status.php`, `pages/cetak_bukti.php` | `pendaftar` | Progress tracker tahapan custom + timeline **Audit Trail (`log_verifikasi`)** & cetak **Bukti Lolos Seleksi** (hanya pemilik + status `diterima`). |
+| `pages/dashboard_provider.php`, `pages/profil_provider.php`, `provider/proses_profil_provider.php` | `provider` | Dashboard instansi, validasi kelengkapan legalitas **Anti-SCAM** (`simba_validate_provider_anti_scam()`), & upload dokumen legalitas. |
+| `pages/paket_provider.php`, `provider/proses_paket_provider.php` | `provider` | Halaman pemilihan **Paket Reguler Batch (Rp 100.000)**, **Paket Unggulan Batch All-In (Rp 200.000)**, & **Upgrade (+Rp 100.000)**; validasi status paket aktif & anti duplikasi order pending. |
+| `pages/kelola_beasiswa_provider.php`, `provider/proses_beasiswa_provider.php` | `provider` | Custom Tahapan Builder (minimal 2 tahap) & penegakan aturan bisnis **1 Instansi = 1 Program Beasiswa** (`simba_count_provider_active_beasiswa()`). |
+| `pages/seleksi_pendaftar_provider.php`, `pages/screening_berkas.php`, `provider/proses_seleksi_provider.php` | `provider` | Screening dokumen KTM/Transkrip/Pendukung, lightbox zoom, perpindahan tahap custom + pencatatan otomatis `log_verifikasi`, dibatasi hanya untuk pelamar program milik instansi terkait. |
+| `pages/dashboard_admin.php`, `pages/review_beasiswa_admin.php`, `admin/proses_review_beasiswa.php`, `admin/proses_paket_admin.php` | `admin` | Kurasi legalitas & program beasiswa Provider serta **Tab Konfirmasi Paket Provider** (aktivasi paket berbasis MOU + otomatisasi `is_unggulan = 1`). |
+| `pages/verifikasi_pendaftar.php`, `pages/cetak_rekap.php`, `admin/export_rekap.php` | `admin` & `provider` *(ter-scope)* | Pemantauan read-only seluruh pelamar (Admin), cetak berita acara rekap penerima `Diterima`, dan Export CSV UTF-8 BOM berproteksi **CSV/Formula Injection**. |
