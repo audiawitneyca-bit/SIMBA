@@ -14,6 +14,15 @@ simba_ensure_verifikasi_schema($conn);
 $id_provider = (int) $_SESSION['id_user'];
 $nama_pic    = $_SESSION['nama'] ?? 'Provider Beasiswa';
 
+// Guard Anti-Akses URL Langsung sebelum instansi di-ACC Admin SIMBA
+$verif = function_exists('simba_get_provider_verifikasi_status')
+    ? simba_get_provider_verifikasi_status($conn, $id_provider)
+    : ['status' => 'terverifikasi', 'is_verified' => true, 'catatan' => null, 'message' => ''];
+if (empty($verif['is_verified'])) {
+    header("Location: dashboard_provider.php?error=" . urlencode($verif['message']));
+    exit;
+}
+
 $profil         = function_exists('simba_get_provider_profile') ? simba_get_provider_profile($conn, $id_provider) : null;
 $anti_scam      = function_exists('simba_validate_provider_anti_scam') ? simba_validate_provider_anti_scam($profil) : ['complete' => false, 'missing' => []];
 $profil_lengkap = (bool) ($anti_scam['complete'] ?? false);
@@ -95,25 +104,27 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                     <span class="notif-badge" title="Profil instansi belum lengkap">!</span>
                 <?php endif; ?>
             </a>
-            <a href="paket_provider.php" class="menu-item active" title="Paket & Layanan Instansi">
-                <i class="ri-vip-crown-line"></i>
-                <span class="sidebar-text">Paket &amp; Layanan</span>
-                <?php if ($pending_order !== null): ?>
-                    <span class="notif-badge" title="Pengajuan paket menunggu konfirmasi Admin">1</span>
-                <?php endif; ?>
-            </a>
-            <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Program Beasiswa</span>
-            </a>
-            <a href="seleksi_pendaftar_provider.php" class="menu-item" title="Seleksi Pendaftar">
-                <i class="ri-user-search-line"></i>
-                <span class="sidebar-text">Seleksi Pendaftar</span>
-            </a>
-            <a href="cetak_rekap.php" class="menu-item" title="Cetak Rekap Penerima">
-                <i class="ri-printer-line"></i>
-                <span class="sidebar-text">Rekap Penerima</span>
-            </a>
+            <?php if (!empty($verif['is_verified'])): ?>
+                <a href="paket_provider.php" class="menu-item active" title="Paket & Layanan Instansi">
+                    <i class="ri-vip-crown-line"></i>
+                    <span class="sidebar-text">Paket &amp; Layanan</span>
+                    <?php if ($pending_order !== null): ?>
+                        <span class="notif-badge" title="Pengajuan paket menunggu konfirmasi Admin">1</span>
+                    <?php endif; ?>
+                </a>
+                <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
+                    <i class="ri-award-line"></i>
+                    <span class="sidebar-text">Program Beasiswa</span>
+                </a>
+                <a href="seleksi_pendaftar_provider.php" class="menu-item" title="Seleksi Pendaftar">
+                    <i class="ri-user-search-line"></i>
+                    <span class="sidebar-text">Seleksi Pendaftar</span>
+                </a>
+                <a href="cetak_rekap.php" class="menu-item" title="Cetak Rekap Penerima">
+                    <i class="ri-printer-line"></i>
+                    <span class="sidebar-text">Rekap Penerima</span>
+                </a>
+            <?php endif; ?>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
             <a href="../index.php" class="menu-item" title="Lihat Beranda">

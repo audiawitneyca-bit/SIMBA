@@ -84,6 +84,15 @@ foreach ($required_fields as $field_key => $field_label) {
 $profil_pct     = (int) round(($filled_count / count($required_fields)) * 100);
 $profil_lengkap = ($filled_count === count($required_fields));
 
+// Cek status verifikasi instansi (Anti-SCAM Gate dari Admin SIMBA)
+$verif = function_exists('simba_get_provider_verifikasi_status')
+    ? simba_get_provider_verifikasi_status($conn, $id_provider)
+    : ['status' => 'terverifikasi', 'is_verified' => true, 'catatan' => null, 'verified_at' => null, 'message' => ''];
+$verif_status = $verif['status'] ?? 'belum_lengkap';
+$is_verified  = !empty($verif['is_verified']);
+$verif_msg    = $verif['message'] ?? 'Lengkapi profil & tunggu ACC Admin SIMBA terlebih dahulu.';
+$locked_href  = 'dashboard_provider.php?error=' . urlencode($verif_msg);
+
 // Ambil daftar program beasiswa milik provider ini
 $list_program      = [];
 $cnt_total_prog    = 0;
@@ -213,32 +222,34 @@ if ($paket_aktif === 'unggulan') {
             <a href="profil_provider.php" class="menu-item" title="Profil & Legalitas Instansi">
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Profil &amp; Legalitas</span>
-                <?php if (!$profil_lengkap): ?>
-                    <span class="notif-badge" title="Profil instansi belum lengkap">!</span>
+                <?php if (!$is_verified): ?>
+                    <span class="notif-badge" title="<?= $verif_status === 'menunggu_verifikasi' ? 'Menunggu ACC Admin SIMBA' : 'Profil instansi belum terverifikasi' ?>">!</span>
                 <?php endif; ?>
             </a>
-            <a href="paket_provider.php" class="menu-item" title="Paket & Layanan Instansi">
-                <i class="ri-vip-crown-line"></i>
-                <span class="sidebar-text">Paket &amp; Layanan</span>
-                <?php if ($pending_order !== null): ?>
-                    <span class="notif-badge" title="Pengajuan paket menunggu konfirmasi">1</span>
-                <?php endif; ?>
-            </a>
-            <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Program Beasiswa</span>
-            </a>
-            <a href="seleksi_pendaftar_provider.php" class="menu-item" title="Seleksi Pendaftar">
-                <i class="ri-user-search-line"></i>
-                <span class="sidebar-text">Seleksi Pendaftar</span>
-                <?php if ($cnt_pelamar_new > 0): ?>
-                    <span class="notif-badge"><?= $cnt_pelamar_new ?></span>
-                <?php endif; ?>
-            </a>
-            <a href="cetak_rekap.php" class="menu-item" title="Cetak Rekap Penerima">
-                <i class="ri-printer-line"></i>
-                <span class="sidebar-text">Rekap Penerima</span>
-            </a>
+            <?php if ($is_verified): ?>
+                <a href="paket_provider.php" class="menu-item" title="Paket & Layanan Instansi">
+                    <i class="ri-vip-crown-line"></i>
+                    <span class="sidebar-text">Paket &amp; Layanan</span>
+                    <?php if ($pending_order !== null): ?>
+                        <span class="notif-badge" title="Pengajuan paket menunggu konfirmasi">1</span>
+                    <?php endif; ?>
+                </a>
+                <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
+                    <i class="ri-award-line"></i>
+                    <span class="sidebar-text">Program Beasiswa</span>
+                </a>
+                <a href="seleksi_pendaftar_provider.php" class="menu-item" title="Seleksi Pendaftar">
+                    <i class="ri-user-search-line"></i>
+                    <span class="sidebar-text">Seleksi Pendaftar</span>
+                    <?php if ($cnt_pelamar_new > 0): ?>
+                        <span class="notif-badge"><?= $cnt_pelamar_new ?></span>
+                    <?php endif; ?>
+                </a>
+                <a href="cetak_rekap.php" class="menu-item" title="Cetak Rekap Penerima">
+                    <i class="ri-printer-line"></i>
+                    <span class="sidebar-text">Rekap Penerima</span>
+                </a>
+            <?php endif; ?>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
             <a href="../index.php" class="menu-item" title="Lihat Beranda">
@@ -286,49 +297,92 @@ if ($paket_aktif === 'unggulan') {
                 </div>
             <?php endif; ?>
 
-            <!-- ================= BANNER KELENGKAPAN PROFIL ANTI-SCAM ================= -->
-            <section class="provider-trust-banner <?= $profil_lengkap ? 'is-complete' : 'is-incomplete' ?>">
+            <!-- ================= BANNER STATUS VERIFIKASI INSTANSI (4 KONDISI ANTI-SCAM) ================= -->
+            <?php
+                $banner_cls   = 'is-incomplete';
+                $icon_bg_cls  = 'icon-orange';
+                $icon_name    = 'ri-shield-keyhole-fill';
+                $badge_v_cls  = 'badge-pending';
+                $badge_v_txt  = 'Belum Lengkap (' . $profil_pct . '%)';
+                $banner_title = 'Lengkapi Profil & Legalitas Instansi (Anti-SCAM)';
+                if ($verif_status === 'terverifikasi') {
+                    $banner_cls   = 'is-complete';
+                    $icon_bg_cls  = 'icon-green';
+                    $icon_name    = 'ri-verified-badge-fill';
+                    $badge_v_cls  = 'badge-approved';
+                    $badge_v_txt  = 'Instansi Terverifikasi Admin SIMBA';
+                    $banner_title = 'Instansi Resmi Terverifikasi Admin SIMBA';
+                } elseif ($verif_status === 'menunggu_verifikasi') {
+                    $banner_cls   = 'is-pending-verif';
+                    $icon_bg_cls  = 'icon-info';
+                    $icon_name    = 'ri-hourglass-2-fill';
+                    $badge_v_cls  = 'badge-revisi';
+                    $badge_v_txt  = 'Menunggu ACC Admin SIMBA';
+                    $banner_title = 'Profil & Legalitas Sedang Ditinjau Admin SIMBA';
+                } elseif ($verif_status === 'ditolak') {
+                    $banner_cls   = 'is-rejected-verif';
+                    $icon_bg_cls  = 'icon-danger';
+                    $icon_name    = 'ri-error-warning-fill';
+                    $badge_v_cls  = 'badge-rejected';
+                    $badge_v_txt  = 'Verifikasi Ditolak Admin';
+                    $banner_title = 'Verifikasi Instansi Ditolak — Perlu Perbaikan';
+                }
+            ?>
+            <section class="provider-trust-banner <?= $banner_cls ?>">
                 <div class="provider-trust-left">
-                    <div class="summary-icon <?= $profil_lengkap ? 'icon-green' : 'icon-orange' ?>">
-                        <i class="<?= $profil_lengkap ? 'ri-verified-badge-fill' : 'ri-shield-keyhole-fill' ?>"></i>
+                    <div class="summary-icon <?= $icon_bg_cls ?>">
+                        <i class="<?= $icon_name ?>"></i>
                     </div>
                     <div style="flex:1;">
                         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-                            <h4><?= $profil_lengkap ? 'Profil & Legalitas Instansi Lengkap' : 'Lengkapi Profil & Legalitas Instansi (Anti-SCAM)' ?></h4>
-                            <span class="status-badge <?= $profil_lengkap ? 'badge-approved' : 'badge-pending' ?>" style="padding:3px 10px; font-size:0.74rem;">
-                                <?= $profil_pct ?>% Lengkap
+                            <h4><?= htmlspecialchars($banner_title) ?></h4>
+                            <span class="status-badge <?= $badge_v_cls ?>" style="padding:3px 10px; font-size:0.74rem;">
+                                <?= htmlspecialchars($badge_v_txt) ?>
                             </span>
                         </div>
                         <p>
-                            <?php if ($profil_lengkap): ?>
-                                Identitas resmi instansi Anda sudah lengkap dan akan otomatis ditampilkan kepada Admin SIMBA setiap kali Anda mengajukan program beasiswa baru.
+                            <?php if ($verif_status === 'terverifikasi'): ?>
+                                Seluruh menu <strong>Paket &amp; Layanan</strong>, <strong>Program Beasiswa</strong>, <strong>Seleksi Pendaftar</strong>, dan <strong>Rekap Penerima</strong> telah terbuka untuk instansi Anda.
+                            <?php elseif ($verif_status === 'menunggu_verifikasi'): ?>
+                                Data &amp; dokumen legalitas instansi Anda sudah lengkap (100%) dan sedang dalam antrean verifikasi Admin SIMBA. Menu Paket &amp; Program Beasiswa akan otomatis terbuka setelah mendapat ACC Admin.
+                            <?php elseif ($verif_status === 'ditolak'): ?>
+                                Mohon perbaiki data profil atau unggah ulang dokumen legalitas instansi Anda di halaman <strong>Profil &amp; Legalitas</strong> agar Admin SIMBA dapat memverifikasi ulang.
                             <?php else: ?>
-                                Sebelum mengajukan program beasiswa, setiap provider <strong>wajib</strong> melengkapi identitas instansi &amp; dokumen legalitas untuk mencegah penipuan (SCAM).
-                                Sisa <?= count($missing_labels) ?> data belum dilengkapi.
+                                Menu Paket &amp; Program Beasiswa masih terkunci. Lengkapi seluruh identitas resmi &amp; dokumen legalitas instansi terlebih dahulu lalu tunggu ACC dari Admin SIMBA (sisa <?= count($missing_labels) ?> data belum terisi).
                             <?php endif; ?>
                         </p>
+                        <?php if ($verif_status === 'ditolak' && !empty($verif['catatan'])): ?>
+                            <div class="catatan-box" style="max-width:100%; margin-bottom:10px; border-left-color:#dc2626; background:#fff5f5;">
+                                <strong>Catatan Penolakan Admin SIMBA:</strong> <?= htmlspecialchars($verif['catatan']) ?>
+                            </div>
+                        <?php endif; ?>
                         <div class="trust-progress-bar">
-                            <div class="trust-progress-fill <?= $profil_lengkap ? 'is-full' : '' ?>" style="width: <?= $profil_pct ?>%;"></div>
+                            <div class="trust-progress-fill <?= $is_verified ? 'is-full' : '' ?>" style="width: <?= $profil_pct ?>%;"></div>
                         </div>
                     </div>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <a href="profil_provider.php" class="btn <?= $profil_lengkap ? 'btn-outline-purple' : 'btn-orange' ?>">
-                        <i class="ri-shield-user-line"></i> <?= $profil_lengkap ? 'Lihat / Edit Profil' : 'Lengkapi Profil Sekarang' ?>
+                    <a href="profil_provider.php" class="btn <?= $is_verified ? 'btn-outline-purple' : 'btn-orange' ?>">
+                        <i class="ri-shield-user-line"></i>
+                        <?= $verif_status === 'terverifikasi' ? 'Lihat / Edit Profil' : ($verif_status === 'ditolak' ? 'Perbaiki Profil & Legalitas' : ($verif_status === 'menunggu_verifikasi' ? 'Tinjau Profil Terkirim' : 'Lengkapi Profil Sekarang')) ?>
                     </a>
-                    <?php if ($profil_lengkap): ?>
+                    <?php if ($is_verified): ?>
                         <a href="kelola_beasiswa_provider.php" class="btn btn-orange">
                             <i class="ri-add-circle-line"></i> Ajukan Beasiswa
+                        </a>
+                    <?php else: ?>
+                        <a href="<?= $locked_href ?>" class="btn btn-outline-purple btn-locked-action" title="Terkunci sebelum di-ACC Admin SIMBA">
+                            <i class="ri-lock-2-line"></i> Ajukan Beasiswa
                         </a>
                     <?php endif; ?>
                 </div>
             </section>
 
             <!-- ================= BANNER RINGKAS STATUS PAKET LAYANAN INSTANSI ================= -->
-            <section class="paket-mini-banner <?= $paket_aktif === 'unggulan' ? 'is-unggulan' : '' ?>">
+            <section class="paket-mini-banner <?= $paket_aktif === 'unggulan' ? 'is-unggulan' : '' ?> <?= !$is_verified ? 'is-locked-card' : '' ?>">
                 <div class="paket-mini-left">
                     <div class="summary-icon <?= $paket_aktif === 'unggulan' ? 'icon-orange' : 'icon-purple' ?>">
-                        <i class="<?= $paket_aktif === 'unggulan' ? 'ri-vip-crown-fill' : 'ri-vip-crown-line' ?>"></i>
+                        <i class="<?= !$is_verified ? 'ri-lock-2-fill' : ($paket_aktif === 'unggulan' ? 'ri-vip-crown-fill' : 'ri-vip-crown-line') ?>"></i>
                     </div>
                     <div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
@@ -337,19 +391,29 @@ if ($paket_aktif === 'unggulan') {
                                 <?= htmlspecialchars($paket_label_short) ?>
                             </span>
                             <span class="meta-tag"><i class="ri-award-line"></i> <?= $active_prog ?> / 1 Program</span>
-                            <?php if ($pending_order !== null): ?>
+                            <?php if (!$is_verified): ?>
+                                <span class="status-badge badge-rejected" style="padding:3px 10px; font-size:0.73rem;">
+                                    <i class="ri-lock-2-line"></i> Terkunci (Menunggu ACC Instansi)
+                                </span>
+                            <?php elseif ($pending_order !== null): ?>
                                 <span class="status-badge badge-pending" style="padding:3px 10px; font-size:0.73rem;">
                                     <i class="ri-time-fill"></i> Menunggu Konfirmasi Admin
                                 </span>
                             <?php endif; ?>
                         </div>
-                        <p><?= htmlspecialchars($paket_hint) ?></p>
+                        <p><?= $is_verified ? htmlspecialchars($paket_hint) : 'Pemilihan paket layanan (Reguler / Unggulan) akan otomatis terbuka setelah Profil & Legalitas instansi Anda di-ACC oleh Admin SIMBA.' ?></p>
                     </div>
                 </div>
-                <a href="paket_provider.php" class="btn <?= $paket_aktif === 'unggulan' ? 'btn-outline-purple' : 'btn-orange' ?>" style="white-space:nowrap;">
-                    <i class="ri-vip-crown-line"></i>
-                    <?= $paket_aktif === 'reguler' ? 'Upgrade ke Unggulan' : ($paket_aktif === 'unggulan' ? 'Detail Paket & Riwayat' : 'Lihat & Pilih Paket') ?>
-                </a>
+                <?php if ($is_verified): ?>
+                    <a href="paket_provider.php" class="btn <?= $paket_aktif === 'unggulan' ? 'btn-outline-purple' : 'btn-orange' ?>" style="white-space:nowrap;">
+                        <i class="ri-vip-crown-line"></i>
+                        <?= $paket_aktif === 'reguler' ? 'Upgrade ke Unggulan' : ($paket_aktif === 'unggulan' ? 'Detail Paket & Riwayat' : 'Lihat & Pilih Paket') ?>
+                    </a>
+                <?php else: ?>
+                    <a href="<?= $locked_href ?>" class="btn btn-outline-purple btn-locked-action" style="white-space:nowrap;">
+                        <i class="ri-lock-2-line"></i> Lihat &amp; Pilih Paket
+                    </a>
+                <?php endif; ?>
             </section>
 
             <!-- ================= RINGKASAN METRIK PROVIDER ================= -->
@@ -402,8 +466,8 @@ if ($paket_aktif === 'unggulan') {
                         <h2><i class="ri-award-fill"></i> Program Beasiswa &amp; Status Review Admin SIMBA</h2>
                         <p>Program yang Anda ajukan akan ditinjau oleh Admin SIMBA terlebih dahulu sebelum tayang di portal mahasiswa.</p>
                     </div>
-                    <a href="kelola_beasiswa_provider.php" class="btn btn-orange" style="padding: 9px 18px; font-size: 0.85rem;">
-                        <i class="ri-add-line"></i> Kelola &amp; Ajukan Program
+                    <a href="<?= $is_verified ? 'kelola_beasiswa_provider.php' : $locked_href ?>" class="btn <?= $is_verified ? 'btn-orange' : 'btn-outline-purple btn-locked-action' ?>" style="padding: 9px 18px; font-size: 0.85rem;">
+                        <i class="<?= $is_verified ? 'ri-add-line' : 'ri-lock-2-line' ?>"></i> Kelola &amp; Ajukan Program
                     </a>
                 </div>
 
@@ -465,8 +529,8 @@ if ($paket_aktif === 'unggulan') {
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <a href="seleksi_pendaftar_provider.php?id_beasiswa=<?= (int) $prog['id_beasiswa'] ?>" class="doc-link" style="padding:6px 12px;">
-                                                <i class="ri-user-search-line"></i> Seleksi Pelamar
+                                            <a href="<?= $is_verified ? ('seleksi_pendaftar_provider.php?id_beasiswa=' . (int) $prog['id_beasiswa']) : $locked_href ?>" class="doc-link" style="padding:6px 12px;">
+                                                <i class="<?= $is_verified ? 'ri-user-search-line' : 'ri-lock-2-line' ?>"></i> Seleksi Pelamar
                                             </a>
                                         </td>
                                     </tr>
@@ -479,9 +543,9 @@ if ($paket_aktif === 'unggulan') {
                             <i class="ri-award-line"></i>
                             <h4>Belum Ada Program Beasiswa Diajukan</h4>
                             <p style="margin-bottom:16px;">Lengkapi profil instansi terlebih dahulu lalu ajukan program beasiswa pertamamu beserta tahapan seleksinya.</p>
-                            <a href="<?= $profil_lengkap ? 'kelola_beasiswa_provider.php' : 'profil_provider.php' ?>" class="btn btn-orange">
-                                <i class="<?= $profil_lengkap ? 'ri-add-circle-line' : 'ri-shield-check-line' ?>"></i>
-                                <?= $profil_lengkap ? 'Ajukan Program Pertama' : 'Lengkapi Profil Instansi' ?>
+                            <a href="<?= $is_verified ? 'kelola_beasiswa_provider.php' : 'profil_provider.php' ?>" class="btn btn-orange">
+                                <i class="<?= $is_verified ? 'ri-add-circle-line' : 'ri-shield-check-line' ?>"></i>
+                                <?= $is_verified ? 'Ajukan Program Pertama' : ($verif_status === 'menunggu_verifikasi' ? 'Lihat Status Profil & Legalitas' : 'Lengkapi Profil Instansi') ?>
                             </a>
                         </div>
                     <?php endif; ?>
@@ -495,8 +559,8 @@ if ($paket_aktif === 'unggulan') {
                         <h2><i class="ri-user-received-2-fill"></i> Pelamar Terbaru Masuk</h2>
                         <p>Mahasiswa yang melamar ke program beasiswa Anda masuk langsung di sini untuk Anda seleksi secara mandiri.</p>
                     </div>
-                    <a href="seleksi_pendaftar_provider.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.85rem;">
-                        Kelola Semua Pelamar <i class="ri-arrow-right-line"></i>
+                    <a href="<?= $is_verified ? 'seleksi_pendaftar_provider.php' : $locked_href ?>" class="btn btn-outline-purple <?= !$is_verified ? 'btn-locked-action' : '' ?>" style="padding: 8px 16px; font-size: 0.85rem;">
+                        <?= !$is_verified ? '<i class="ri-lock-2-line"></i> ' : '' ?>Kelola Semua Pelamar <i class="ri-arrow-right-line"></i>
                     </a>
                 </div>
 

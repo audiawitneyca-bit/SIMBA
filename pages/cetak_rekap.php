@@ -11,6 +11,16 @@ if (!isset($_SESSION['id_user']) || !in_array($cur_role, ['admin', 'provider'], 
 
 $id_actor        = (int) $_SESSION['id_user'];
 $is_provider     = ($cur_role === 'provider');
+
+// Guard Anti-Akses URL Langsung khusus Provider sebelum di-ACC Admin SIMBA
+if ($is_provider && function_exists('simba_get_provider_verifikasi_status')) {
+    $verif = simba_get_provider_verifikasi_status($conn, $id_actor);
+    if (empty($verif['is_verified'])) {
+        header("Location: dashboard_provider.php?error=" . urlencode($verif['message']));
+        exit;
+    }
+}
+
 $filter_beasiswa = isset($_GET['id_beasiswa']) ? (int) $_GET['id_beasiswa'] : 0;
 
 // Cek kolom id_provider secara defensif
