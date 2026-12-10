@@ -220,6 +220,9 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
             no_hp_pic VARCHAR(30) DEFAULT NULL,
             deskripsi_instansi TEXT DEFAULT NULL,
             file_legalitas VARCHAR(255) DEFAULT NULL,
+            status_verifikasi VARCHAR(30) NOT NULL DEFAULT 'belum_lengkap',
+            catatan_verifikasi TEXT DEFAULT NULL,
+            verified_at TIMESTAMP NULL DEFAULT NULL,
             paket_aktif VARCHAR(30) NOT NULL DEFAULT 'belum_aktif',
             paket_aktif_sejak TIMESTAMP NULL DEFAULT NULL,
             updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -228,15 +231,34 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
 
-    // Pastikan kolom status langganan paket aktif tersedia pada provider_profiles yang sudah terlanjur dibuat
+    // Pastikan kolom status verifikasi instansi & langganan paket aktif tersedia pada provider_profiles
     $res_pp = @mysqli_query($conn, "SHOW COLUMNS FROM provider_profiles");
     if ($res_pp) {
         $pp_cols = [];
         while ($pprow = mysqli_fetch_assoc($res_pp)) {
             $pp_cols[$pprow['Field']] = true;
         }
+        if (!isset($pp_cols['status_verifikasi'])) {
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN status_verifikasi VARCHAR(30) NOT NULL DEFAULT 'belum_lengkap' AFTER file_legalitas");
+            // Tandai provider lama yang sudah punya program disetujui agar tetap terverifikasi
+            @mysqli_query($conn, "
+                UPDATE provider_profiles pp
+                SET pp.status_verifikasi = 'terverifikasi', pp.verified_at = NOW()
+                WHERE EXISTS (
+                    SELECT 1 FROM beasiswa b
+                    WHERE b.id_provider = pp.id_user
+                      AND LOWER(COALESCE(b.status_review, 'disetujui')) = 'disetujui'
+                )
+            ");
+        }
+        if (!isset($pp_cols['catatan_verifikasi'])) {
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN catatan_verifikasi TEXT DEFAULT NULL AFTER status_verifikasi");
+        }
+        if (!isset($pp_cols['verified_at'])) {
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN verified_at TIMESTAMP NULL DEFAULT NULL AFTER catatan_verifikasi");
+        }
         if (!isset($pp_cols['paket_aktif'])) {
-            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN paket_aktif VARCHAR(30) NOT NULL DEFAULT 'belum_aktif' AFTER file_legalitas");
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN paket_aktif VARCHAR(30) NOT NULL DEFAULT 'belum_aktif' AFTER verified_at");
         }
         if (!isset($pp_cols['paket_aktif_sejak'])) {
             @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN paket_aktif_sejak TIMESTAMP NULL DEFAULT NULL AFTER paket_aktif");
@@ -939,5 +961,94 @@ function simba_get_all_paket_orders(mysqli $conn, string $filter_status = ''): a
     }
 
     return $orders;
+}
+
+/**
+ * Cek status verifikasi instansi Provider (Anti-SCAM Gate sebelum boleh akses Paket & Program Beasiswa).
+ * Status: 'belum_lengkap' | 'menunggu_verifikasi' | 'terverifikasi' | 'ditolak'.
+ */
+function simba_get_provider_verifikasi_status(mysqli $conn, int $id_provider): array {
+    simba_ensure_verifikasi_schema($conn);
+
+    $profil = simba_get_provider_profile($conn, $id_provider);
+    $check  = simba_validate_provider_anti_scam($profil);
+    $raw_st = strtolower(trim((string) ($profil['status_verifikasi'] ?? 'belum_lengkap')));
+
+    if (!in_array($raw_st, ['belum_lengkap', 'menunggu_verifikasi', 'terverifikasi', 'ditolak'], true)) {
+        $raw_st = 'belum_lengkap';
+    }
+
+    // Jika profil belum lengkap dan belum terverifikasi, paksa status ke 'belum_lengkap' (kecuali 'ditolak')
+    if (!$check['complete'] && $raw_st !== 'terverifikasi' && $raw_st !== 'ditolak') {
+        $raw_st = 'belum_lengkap';
+    }
+
+    $is_verified = ($raw_st === 'terverifikasi');
+    $catatan     = isset($profil['catatan_verifikasi']) && trim((string) $profil['catatan_verifikasi']) !== ''
+        ? trim((string) $profil['catatan_verifikasi'])
+        : null;
+
+    if ($is_verified) {
+        $message = 'Instansi Anda telah terverifikasi Admin SIMBA.';
+    } elseif ($raw_st === 'menunggu_verifikasi') {
+        $message = 'Profil & legalitas instansi Anda sedang menunggu review/ACC Admin SIMBA. Menu Paket & Program Beasiswa akan otomatis terbuka setelah disetujui.';
+    } elseif ($raw_st === 'ditolak') {
+        $message = 'Verifikasi instansi Anda ditolak Admin SIMBA' . ($catatan ? ' (' . $catatan . ')' : '') . '. Silakan perbaiki profil & dokumen legalitas terlebih dahulu.';
+    } else {
+        $message = 'Akses terkunci: Lengkapi seluruh Profil & Dokumen Legalitas Instansi terlebih dahulu lalu tunggu ACC dari Admin SIMBA sebelum memilih paket atau mengajukan program beasiswa.';
+    }
+
+    return [
+        'status'              => $raw_st,
+        'is_verified'         => $is_verified,
+        'is_profile_complete' => $check['complete'],
+        'missing'             => $check['missing'],
+        'catatan'             => $catatan,
+        'verified_at'         => $profil['verified_at'] ?? null,
+        'message'             => $message,
+    ];
+}
+
+/**
+ * Ambil daftar seluruh akun Provider Instansi beserta status verifikasi legalitasnya untuk Admin SIMBA.
+ */
+function simba_get_all_provider_verifikasi(mysqli $conn, string $filter_status = ''): array {
+    simba_ensure_verifikasi_schema($conn);
+
+    $rows = [];
+    $base_sql = "
+        SELECT u.id_user AS id_provider, u.nama_lengkap AS akun_pic_nama, u.email AS akun_email, u.created_at AS akun_dibuat,
+               pp.id_profile, pp.nama_instansi, pp.jenis_instansi, pp.no_legalitas, pp.website,
+               pp.media_sosial, pp.email_resmi, pp.no_telp_instansi, pp.alamat_instansi,
+               pp.nama_pic, pp.jabatan_pic, pp.no_hp_pic, pp.deskripsi_instansi, pp.file_legalitas,
+               COALESCE(pp.status_verifikasi, 'belum_lengkap') AS status_verifikasi,
+               pp.catatan_verifikasi, pp.verified_at,
+               COALESCE(pp.paket_aktif, 'belum_aktif') AS paket_aktif,
+               pp.updated_at
+        FROM users u
+        LEFT JOIN provider_profiles pp ON u.id_user = pp.id_user
+        WHERE u.role = 'provider'
+    ";
+
+    $filter_clean = strtolower(trim($filter_status));
+    if ($filter_clean !== '' && in_array($filter_clean, ['belum_lengkap', 'menunggu_verifikasi', 'terverifikasi', 'ditolak'], true)) {
+        $stmt = @mysqli_prepare($conn, $base_sql . " AND COALESCE(pp.status_verifikasi, 'belum_lengkap') = ? ORDER BY u.id_user DESC");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "s", $filter_clean);
+            if (@mysqli_stmt_execute($stmt)) {
+                $res = mysqli_stmt_get_result($stmt);
+                while ($res && ($r = mysqli_fetch_assoc($res))) {
+                    $rows[] = $r;
+                }
+            }
+        }
+    } else {
+        $res = @mysqli_query($conn, $base_sql . " ORDER BY FIELD(COALESCE(pp.status_verifikasi, 'belum_lengkap'), 'menunggu_verifikasi', 'ditolak', 'belum_lengkap', 'terverifikasi'), u.id_user DESC");
+        while ($res && ($r = mysqli_fetch_assoc($res))) {
+            $rows[] = $r;
+        }
+    }
+
+    return $rows;
 }
 ?>

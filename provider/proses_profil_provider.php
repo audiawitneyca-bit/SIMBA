@@ -113,9 +113,10 @@ if (!filter_var($website, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $
     exit;
 }
 
-// Ambil file legalitas tersimpan sebelumnya (jika ada)
-$existing_prof = simba_get_provider_profile($conn, $id_provider);
-$old_legalitas = trim((string) ($existing_prof['file_legalitas'] ?? ''));
+// Ambil profil & status verifikasi tersimpan sebelumnya (jika ada)
+$existing_prof  = simba_get_provider_profile($conn, $id_provider);
+$old_legalitas  = trim((string) ($existing_prof['file_legalitas'] ?? ''));
+$old_verif_stat = strtolower(trim((string) ($existing_prof['status_verifikasi'] ?? 'belum_lengkap')));
 
 $upload = simba_upload_legalitas_provider('file_legalitas', $id_provider, $old_legalitas === '');
 if (!$upload['ok']) {
@@ -127,12 +128,17 @@ $final_legalitas = $upload['path'] !== null ? $upload['path'] : $old_legalitas;
 $media_sosial_v  = $media_sosial !== '' ? $media_sosial : null;
 $no_hp_pic_v     = $no_hp_pic !== '' ? $no_hp_pic : null;
 
+// Jika instansi belum terverifikasi (belum_lengkap / ditolak), ajukan otomatis ke antrean ACC Admin SIMBA
+$new_verif_status = ($old_verif_stat === 'terverifikasi') ? 'terverifikasi' : 'menunggu_verifikasi';
+$clear_catatan    = ($old_verif_stat === 'terverifikasi') ? ($existing_prof['catatan_verifikasi'] ?? null) : null;
+
 $sql = "
     INSERT INTO provider_profiles (
         id_user, nama_instansi, jenis_instansi, no_legalitas, website,
         media_sosial, email_resmi, no_telp_instansi, alamat_instansi,
-        nama_pic, jabatan_pic, no_hp_pic, deskripsi_instansi, file_legalitas
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        nama_pic, jabatan_pic, no_hp_pic, deskripsi_instansi, file_legalitas,
+        status_verifikasi, catatan_verifikasi
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE
         nama_instansi      = VALUES(nama_instansi),
         jenis_instansi     = VALUES(jenis_instansi),
@@ -146,7 +152,9 @@ $sql = "
         jabatan_pic        = VALUES(jabatan_pic),
         no_hp_pic          = VALUES(no_hp_pic),
         deskripsi_instansi = VALUES(deskripsi_instansi),
-        file_legalitas     = VALUES(file_legalitas)
+        file_legalitas     = VALUES(file_legalitas),
+        status_verifikasi  = VALUES(status_verifikasi),
+        catatan_verifikasi = VALUES(catatan_verifikasi)
 ";
 
 $stmt = mysqli_prepare($conn, $sql);
@@ -157,7 +165,7 @@ if (!$stmt) {
 
 mysqli_stmt_bind_param(
     $stmt,
-    "isssssssssssss",
+    "isssssssssssssss",
     $id_provider,
     $nama_instansi,
     $jenis_instansi,
@@ -171,7 +179,9 @@ mysqli_stmt_bind_param(
     $jabatan_pic,
     $no_hp_pic_v,
     $deskripsi_instansi,
-    $final_legalitas
+    $final_legalitas,
+    $new_verif_status,
+    $clear_catatan
 );
 
 if (mysqli_stmt_execute($stmt)) {
@@ -183,7 +193,12 @@ if (mysqli_stmt_execute($stmt)) {
     }
     $_SESSION['nama'] = $nama_pic;
 
-    header("Location: ../pages/profil_provider.php?success=" . urlencode("Profil & dokumen legalitas instansi berhasil disimpan! Anda kini dapat mengajukan program beasiswa."));
+    if ($new_verif_status === 'terverifikasi') {
+        $msg = "Profil & dokumen legalitas instansi berhasil diperbarui.";
+    } else {
+        $msg = "Profil & dokumen legalitas instansi berhasil disimpan dan dikirim ke Admin SIMBA! Menu Paket & Program Beasiswa akan otomatis terbuka setelah instansi Anda di-ACC Admin.";
+    }
+    header("Location: ../pages/profil_provider.php?success=" . urlencode($msg));
 } else {
     header("Location: ../pages/profil_provider.php?error=" . urlencode("Gagal menyimpan profil instansi. Silakan coba lagi."));
 }
