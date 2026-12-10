@@ -185,11 +185,11 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                     <p>Tinjau berkas pelamar, atur perpindahan tahapan custom, dan tentukan penerima program beasiswa Anda secara mandiri.</p>
                 </div>
             </div>
-            <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="cetak_rekap.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
+            <div class="topbar-right">
+                <a href="cetak_rekap.php" class="btn btn-outline-purple" style="padding: 8px 15px; font-size: 0.83rem;">
                     <i class="ri-printer-line"></i> Cetak Rekap Penerima
                 </a>
-                <a href="dashboard_provider.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
+                <a href="dashboard_provider.php" class="btn btn-outline-purple" style="padding: 8px 15px; font-size: 0.83rem;">
                     <i class="ri-arrow-left-line"></i> Kembali
                 </a>
             </div>

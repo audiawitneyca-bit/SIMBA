@@ -166,6 +166,8 @@
 /* Main Content Area */
 .dash-main {
     flex: 1;
+    min-width: 0;
+    max-width: 100%;
     margin-left: 289px;
     display: flex;
     flex-direction: column;
@@ -184,6 +186,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 18px;
     box-shadow: 0 8px 25px rgba(85, 26, 139, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.9);
     margin-bottom: 26px;
@@ -193,6 +196,22 @@
     display: flex;
     align-items: center;
     gap: 14px;
+    flex: 1;
+    min-width: 0;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+}
+
+.topbar-right .btn,
+.topbar-right .role-badge {
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .mobile-menu-btn {
@@ -786,7 +805,8 @@
     background: var(--purple-soft);
     color: var(--purple-dark);
     font-weight: 700;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
     border: 1px solid rgba(85, 26, 139, 0.14);
 }
 
@@ -804,20 +824,21 @@
 .filter-controls {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
 }
 
 .filter-select {
-    padding: 10px 16px;
+    padding: 9px 13px;
     border-radius: 50px;
     border: 1.5px solid #e2d9ec;
     background: var(--white);
     font-family: inherit;
-    font-size: 0.88rem;
+    font-size: 0.84rem;
     font-weight: 600;
     color: var(--purple-dark);
     cursor: pointer;
+    max-width: 195px;
 }
 
 .filter-select:focus {
@@ -987,6 +1008,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
+    align-items: end;
 }
 
 .file-hint {
@@ -1012,25 +1034,26 @@
    MONITORING STATUS PROSES (DARK TRACKER CARD + STEPPER + SCREENING BERKAS)
    ========================================================================== */
 
-/* Tab Switcher Daftar Pengajuan (Pendaftar) */
+/* Tab Switcher Daftar Pengajuan (Pendaftar & Review Admin) */
 .monitor-tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 7px;
     margin-bottom: 20px;
 }
 
 .monitor-tab {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
+    gap: 6px;
+    padding: 8px 12px;
     border-radius: 50px;
     background: var(--white);
     border: 1.5px solid #e4daf0;
     color: var(--purple-dark);
-    font-size: 0.86rem;
+    font-size: 0.78rem;
     font-weight: 700;
+    white-space: nowrap;
     text-decoration: none;
     transition: all 0.25s ease;
     box-shadow: 0 4px 12px rgba(85, 26, 139, 0.05);
@@ -1174,12 +1197,12 @@
     box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35);
 }
 
-/* Horizontal Stepper */
+/* Horizontal Stepper (Dinamis mengikuti --step-count 2..5+) */
 .tracker-stepper {
     position: relative;
     z-index: 2;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(var(--step-count, 5), 1fr);
     gap: 8px;
     margin: 8px 0 28px;
     padding: 8px 0;
@@ -1189,8 +1212,8 @@
     content: "";
     position: absolute;
     top: 26px;
-    left: 10%;
-    right: 10%;
+    left: calc(50% / var(--step-count, 5));
+    right: calc(50% / var(--step-count, 5));
     height: 3px;
     background: rgba(255, 255, 255, 0.18);
     border-radius: 4px;
@@ -1200,7 +1223,8 @@
 .tracker-progress-line {
     position: absolute;
     top: 26px;
-    left: 10%;
+    left: calc(50% / var(--step-count, 5));
+    width: calc(var(--step-progress, 0) * (100% - (100% / var(--step-count, 5))));
     height: 3px;
     background: linear-gradient(90deg, #a855f7 0%, var(--orange) 100%);
     border-radius: 4px;
@@ -2321,8 +2345,8 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
-    flex-wrap: wrap;
+    gap: 16px;
+    flex-wrap: nowrap;
     padding-bottom: 22px;
     margin-bottom: 22px;
     border-bottom: 3px solid var(--purple);
@@ -2331,7 +2355,9 @@
 .print-brand {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
 }
 
 .print-brand img {
@@ -2372,6 +2398,7 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 5px;
+    flex-shrink: 0;
 }
 
 .print-reg-label {
@@ -3109,6 +3136,32 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+.anti-scam-checklist.is-compact {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.anti-scam-checklist.is-compact li {
+    font-size: 0.78rem;
+    padding: 7px 10px;
+}
+
+@media (max-width: 1120px) {
+    .anti-scam-checklist.is-compact {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .anti-scam-checklist.is-compact {
+        grid-template-columns: 1fr;
+    }
+    .print-letterhead {
+        flex-wrap: wrap;
+    }
 }
 
 .anti-scam-checklist li {

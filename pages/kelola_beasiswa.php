@@ -103,11 +103,11 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
                     <p>Pantau seluruh program beasiswa yang diajukan Provider, tetapkan program unggulan, atau review pengajuan baru di antrean Admin.</p>
                 </div>
             </div>
-            <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="review_beasiswa_admin.php" class="btn btn-orange" style="padding: 9px 16px; font-size: 0.85rem;">
+            <div class="topbar-right">
+                <a href="review_beasiswa_admin.php" class="btn btn-orange" style="padding: 8px 15px; font-size: 0.83rem;">
                     <i class="ri-shield-check-line"></i> Review Pengajuan Provider
                 </a>
-                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 9px 18px; font-size: 0.85rem;">
+                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 8px 15px; font-size: 0.83rem;">
                     <i class="ri-arrow-left-line"></i> Kembali
                 </a>
             </div>
@@ -187,17 +187,20 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
                             </div>
                         </div>
 
-                        <div class="dash-form-group" style="max-width: 280px; margin-bottom: 22px;">
-                            <label>Status Program</label>
-                            <select name="status" class="dash-select">
-                                <option value="Aktif">Aktif (Dibuka)</option>
-                                <option value="Ditutup">Ditutup</option>
-                            </select>
+                        <div class="form-grid-2" style="margin-bottom: 4px;">
+                            <div class="dash-form-group" style="margin-bottom: 0;">
+                                <label>Status Program</label>
+                                <select name="status" class="dash-select">
+                                    <option value="Aktif">Aktif (Dibuka)</option>
+                                    <option value="Ditutup">Ditutup</option>
+                                </select>
+                            </div>
+                            <div class="dash-form-group" style="margin-bottom: 0; display:flex; justify-content:flex-end;">
+                                <button type="submit" name="tambah" class="btn btn-orange btn-lg" style="width: 100%; justify-content: center;">
+                                    <i class="ri-save-3-line"></i> Simpan Program Beasiswa
+                                </button>
+                            </div>
                         </div>
-
-                        <button type="submit" name="tambah" class="btn btn-orange btn-lg">
-                            <i class="ri-save-3-line"></i> Simpan Program Beasiswa
-                        </button>
                     </form>
                 </div>
             </section>

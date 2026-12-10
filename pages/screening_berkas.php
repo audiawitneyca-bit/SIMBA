@@ -334,8 +334,12 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                     </span>
                 </div>
 
-                <div class="tracker-stepper">
-                    <div class="tracker-progress-line <?= $line_modifier ?>" style="width: <?= $progress_pct ?>%;"></div>
+                <?php
+                    $step_count = max(2, count($tahap_list));
+                    $step_progress = max(0, min(1, ($cur_order - 1) / ($step_count - 1)));
+                ?>
+                <div class="tracker-stepper" style="--step-count: <?= $step_count ?>; --step-progress: <?= number_format($step_progress, 4, '.', '') ?>;">
+                    <div class="tracker-progress-line <?= $line_modifier ?>"></div>
                     <?php foreach ($tahap_list as $key => $t):
                         $order = $t['order'];
                         $step_class = '';

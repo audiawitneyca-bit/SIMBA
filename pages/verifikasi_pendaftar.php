@@ -132,14 +132,14 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                     <p>Pantau statistik dan progres lamaran mahasiswa di seluruh program beasiswa. Seleksi &amp; keputusan penerima dilakukan sepenuhnya oleh masing-masing Provider.</p>
                 </div>
             </div>
-            <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="cetak_rekap.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
-                    <i class="ri-printer-line"></i> Cetak Rekap Penerima
+            <div class="topbar-right">
+                <a href="cetak_rekap.php" class="btn btn-outline-purple" style="padding: 8px 14px; font-size: 0.82rem;">
+                    <i class="ri-printer-line"></i> Cetak Rekap
                 </a>
-                <a href="../admin/export_rekap.php" class="btn btn-orange" style="padding: 9px 16px; font-size: 0.84rem;">
-                    <i class="ri-file-excel-2-line"></i> Export CSV Penerima
+                <a href="../admin/export_rekap.php" class="btn btn-orange" style="padding: 8px 14px; font-size: 0.82rem;">
+                    <i class="ri-file-excel-2-line"></i> Export CSV
                 </a>
-                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 9px 16px; font-size: 0.84rem;">
+                <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 8px 14px; font-size: 0.82rem;">
                     <i class="ri-arrow-left-line"></i> Kembali
                 </a>
             </div>

@@ -118,7 +118,11 @@ img {
     left: 0;
     width: 100%;
     z-index: 1000;
-    padding: 18px 0;
+    padding: 16px 0;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(85, 26, 139, 0.06);
     transition: all 0.3s ease;
 }
 
@@ -497,6 +501,7 @@ img {
 
 .program-carousel-wrapper {
     position: relative;
+    padding: 0 28px;
 }
 
 .program-cards-track {
@@ -564,11 +569,11 @@ img {
 }
 
 .carousel-prev {
-    left: -22px;
+    left: -6px;
 }
 
 .carousel-next {
-    right: -22px;
+    right: -6px;
 }
 
 .carousel-footer {

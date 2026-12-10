@@ -235,10 +235,41 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 </div>
             <?php endif; ?>
 
-            <div class="screening-workspace">
-                <!-- KOLOM KIRI: FORM PROFIL & LEGALITAS INSTANSI -->
-                <div>
-                    <form action="../provider/proses_profil_provider.php" method="POST" enctype="multipart/form-data">
+            <!-- PANEL ATAS LEBAR PENUH: CHECKLIST KELAYAKAN ANTI-SCAM (4 KOLOM PADAT) -->
+            <div class="screening-panel" style="margin-bottom: 20px;">
+                <div class="screening-panel-title" style="flex-wrap:wrap; gap:10px;">
+                    <h3><i class="ri-shield-check-fill"></i> Checklist Kelayakan Anti-SCAM (<?= $profil_pct ?>%)</h3>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span class="status-badge <?= $verif_badge_cls ?>" style="font-size:0.75rem; padding:5px 12px; white-space:nowrap;">
+                            <?= htmlspecialchars($verif_badge_txt) ?>
+                        </span>
+                        <?php if ($is_verified): ?>
+                            <a href="paket_provider.php" class="btn btn-outline-purple" style="padding:6px 14px; font-size:0.78rem;">
+                                <i class="ri-vip-crown-line"></i> Pilih Paket
+                            </a>
+                            <a href="kelola_beasiswa_provider.php" class="btn btn-orange" style="padding:6px 14px; font-size:0.78rem;">
+                                <i class="ri-arrow-right-circle-line"></i> Ajukan Program
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <ul class="anti-scam-checklist is-compact">
+                    <?php foreach ($checklist as $k => $lbl):
+                        $ok = trim((string) ($profil[$k] ?? '')) !== '';
+                    ?>
+                        <li class="<?= $ok ? 'is-ok' : 'is-missing' ?>">
+                            <i class="<?= $ok ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line' ?>"></i>
+                            <span><?= htmlspecialchars($lbl) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+
+            <form action="../provider/proses_profil_provider.php" method="POST" enctype="multipart/form-data">
+                <div class="screening-workspace" style="grid-template-columns: 1.05fr 0.95fr;">
+                    <!-- KOLOM KIRI: BAGIAN 1 & 2 IDENTITAS & KONTAK INSTANSI -->
+                    <div>
                         <!-- Bagian 1: Identitas Instansi -->
                         <div class="screening-panel">
                             <div class="screening-panel-title">
@@ -283,7 +314,7 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                         </div>
 
                         <!-- Bagian 2: Kontak, Website & Alamat -->
-                        <div class="screening-panel">
+                        <div class="screening-panel" style="margin-bottom:0;">
                             <div class="screening-panel-title">
                                 <h3><i class="ri-global-line"></i> 2. Alamat, Website &amp; Kontak Resmi</h3>
                             </div>
@@ -324,16 +355,19 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                           placeholder="Jl. Sudirman No. 10, Kec. ..., Kota ..., Provinsi ..., Kode Pos" required><?= htmlspecialchars($profil['alamat_instansi'] ?? '') ?></textarea>
                             </div>
                         </div>
+                    </div>
 
+                    <!-- KOLOM KANAN: BAGIAN 3 PIC & LEGALITAS + PANDUAN KURASI ANTI-SCAM -->
+                    <div>
                         <!-- Bagian 3: Penanggung Jawab (PIC) & Dokumen Legalitas -->
                         <div class="screening-panel">
                             <div class="screening-panel-title">
-                                <h3><i class="ri-user-star-fill"></i> 3. Penanggung Jawab (PIC) &amp; Dokumen Legalitas</h3>
+                                <h3><i class="ri-user-star-fill"></i> 3. Penanggung Jawab (PIC) &amp; Legalitas</h3>
                             </div>
 
                             <div class="form-grid-2">
                                 <div class="dash-form-group">
-                                    <label for="namaPic">Nama Lengkap Penanggung Jawab (PIC) *</label>
+                                    <label for="namaPic">Nama Lengkap PIC *</label>
                                     <input type="text" id="namaPic" name="nama_pic" class="dash-input"
                                            value="<?= htmlspecialchars($profil['nama_pic'] ?? '') ?>" required>
                                 </div>
@@ -341,7 +375,7 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                     <label for="jabatanPic">Jabatan PIC di Instansi *</label>
                                     <input type="text" id="jabatanPic" name="jabatan_pic" class="dash-input"
                                            value="<?= htmlspecialchars($profil['jabatan_pic'] ?? '') ?>"
-                                           placeholder="Contoh: Manajer Program Beasiswa / Head of CSR" required>
+                                           placeholder="Contoh: Manajer Program Beasiswa" required>
                                 </div>
                             </div>
 
@@ -352,12 +386,12 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                        placeholder="Contoh: 081234567890">
                             </div>
 
-                            <div class="upload-dropzone" style="margin-top: 12px;">
+                            <div class="upload-dropzone" style="margin-top: 10px;">
                                 <div class="upload-dropzone-head">
                                     <div class="upload-dropzone-icon"><i class="ri-file-shield-2-fill"></i></div>
                                     <div>
-                                        <strong>Dokumen Legalitas Instansi (SK Pendirian / NPWP / Surat Resmi) <?= !empty($profil['file_legalitas']) ? '(Opsional Ganti)' : '*' ?></strong>
-                                        <span>Format PDF / JPG / PNG, maksimal 2 MB. Ditinjau khusus oleh Admin SIMBA.</span>
+                                        <strong>Dokumen Legalitas Instansi (SK / NPWP / Surat Resmi) <?= !empty($profil['file_legalitas']) ? '(Opsional Ganti)' : '*' ?></strong>
+                                        <span>Format PDF / JPG / PNG, maksimal 2 MB. Ditinjau khusus Admin SIMBA.</span>
                                     </div>
                                 </div>
 
@@ -373,58 +407,38 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                 <input type="file" name="file_legalitas" accept=".pdf,.jpg,.jpeg,.png" <?= empty($profil['file_legalitas']) ? 'required' : '' ?>>
                             </div>
 
-                            <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:20px; flex-wrap:wrap;">
+                            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; flex-wrap:wrap;">
                                 <a href="dashboard_provider.php" class="btn btn-outline-purple">Batal</a>
-                                <button type="submit" class="btn btn-orange btn-lg">
-                                    <i class="ri-save-3-line"></i> Simpan Profil &amp; Legalitas Instansi
+                                <button type="submit" class="btn btn-orange">
+                                    <i class="ri-save-3-line"></i> Simpan Profil &amp; Legalitas
                                 </button>
                             </div>
                         </div>
-                    </form>
-                </div>
 
-                <!-- KOLOM KANAN: CHECKLIST ANTI-SCAM -->
-                <div class="screening-sticky-col">
-                    <div class="screening-panel">
-                        <div class="screening-panel-title">
-                            <h3><i class="ri-shield-check-fill"></i> Checklist Kelayakan Anti-SCAM</h3>
-                            <span class="status-badge <?= $verif_badge_cls ?>" style="font-size:0.74rem; padding:4px 10px;">
-                                <?= htmlspecialchars($verif_badge_txt) ?>
-                            </span>
+                        <!-- Panduan Alur Aktivasi Instansi (Menyeimbangkan Kolom Kanan) -->
+                        <div class="screening-panel" style="margin-bottom:0;">
+                            <div class="screening-panel-title">
+                                <h3><i class="ri-route-fill"></i> Alur Aktivasi Instansi Provider</h3>
+                                <span class="audit-count-pill">3 Langkah</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.83rem; color:var(--text-dark);">
+                                <div style="display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:#faf8fc; border:1px solid #ede5f6;">
+                                    <span style="width:24px; height:24px; border-radius:50%; background:var(--purple); color:#fff; font-weight:800; font-size:0.75rem; display:grid; place-items:center; flex-shrink:0;">1</span>
+                                    <div><strong>Lengkapi 11 Field &amp; Upload Legalitas</strong><br><span style="color:var(--text-muted); font-size:0.78rem;">SK Kemenkumham / NIB / NPWP Badan diverifikasi Admin SIMBA untuk mencegah beasiswa fiktif.</span></div>
+                                </div>
+                                <div style="display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:#faf8fc; border:1px solid #ede5f6;">
+                                    <span style="width:24px; height:24px; border-radius:50%; background:var(--orange); color:#fff; font-weight:800; font-size:0.75rem; display:grid; place-items:center; flex-shrink:0;">2</span>
+                                    <div><strong>Tunggu ACC Admin &amp; Pilih Paket Layanan</strong><br><span style="color:var(--text-muted); font-size:0.78rem;">Setelah di-ACC, pilih Paket Reguler (Rp 100rb) atau Paket Unggulan All-In (Rp 200rb) per batch.</span></div>
+                                </div>
+                                <div style="display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:#faf8fc; border:1px solid #ede5f6;">
+                                    <span style="width:24px; height:24px; border-radius:50%; background:#16a34a; color:#fff; font-weight:800; font-size:0.75rem; display:grid; place-items:center; flex-shrink:0;">3</span>
+                                    <div><strong>Ajukan 1 Program + Seleksi Mandiri</strong><br><span style="color:var(--text-muted); font-size:0.78rem;">Susun custom tahapan seleksi sendiri, screening berkas pelamar, dan unduh rekap awardee.</span></div>
+                                </div>
+                            </div>
                         </div>
-
-                        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">
-                            Seluruh item di bawah wajib terisi (<?= $profil_pct ?>%) lalu diverifikasi &amp; di-ACC oleh Admin SIMBA sebelum menu Paket &amp; Program Beasiswa terbuka.
-                        </p>
-
-                        <ul class="anti-scam-checklist">
-                            <?php foreach ($checklist as $k => $lbl):
-                                $ok = trim((string) ($profil[$k] ?? '')) !== '';
-                            ?>
-                                <li class="<?= $ok ? 'is-ok' : 'is-missing' ?>">
-                                    <i class="<?= $ok ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line' ?>"></i>
-                                    <span><?= htmlspecialchars($lbl) ?></span>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-
-                        <?php if ($is_verified): ?>
-                            <div style="display:flex; flex-direction:column; gap:8px; margin-top:16px;">
-                                <a href="paket_provider.php" class="btn btn-outline-purple w-100">
-                                    <i class="ri-vip-crown-line"></i> Pilih Paket &amp; Layanan
-                                </a>
-                                <a href="kelola_beasiswa_provider.php" class="btn btn-orange w-100">
-                                    <i class="ri-arrow-right-circle-line"></i> Lanjut Ajukan Program Beasiswa
-                                </a>
-                            </div>
-                        <?php elseif ($verif_status === 'menunggu_verifikasi'): ?>
-                            <div style="margin-top:16px; padding:12px 14px; border-radius:12px; background:#e0f2fe; color:#075985; font-size:0.82rem; font-weight:700; text-align:center;">
-                                <i class="ri-hourglass-2-fill"></i> Profil 100% Lengkap &bull; Menunggu ACC Admin SIMBA
-                            </div>
-                        <?php endif; ?>
                     </div>
                 </div>
-            </div>
+            </form>
         </div>
     </main>
 
