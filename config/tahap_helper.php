@@ -220,9 +220,45 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
             no_hp_pic VARCHAR(30) DEFAULT NULL,
             deskripsi_instansi TEXT DEFAULT NULL,
             file_legalitas VARCHAR(255) DEFAULT NULL,
+            paket_aktif VARCHAR(30) NOT NULL DEFAULT 'belum_aktif',
+            paket_aktif_sejak TIMESTAMP NULL DEFAULT NULL,
             updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (id_profile),
             UNIQUE KEY uniq_provider_user (id_user)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+
+    // Pastikan kolom status langganan paket aktif tersedia pada provider_profiles yang sudah terlanjur dibuat
+    $res_pp = @mysqli_query($conn, "SHOW COLUMNS FROM provider_profiles");
+    if ($res_pp) {
+        $pp_cols = [];
+        while ($pprow = mysqli_fetch_assoc($res_pp)) {
+            $pp_cols[$pprow['Field']] = true;
+        }
+        if (!isset($pp_cols['paket_aktif'])) {
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN paket_aktif VARCHAR(30) NOT NULL DEFAULT 'belum_aktif' AFTER file_legalitas");
+        }
+        if (!isset($pp_cols['paket_aktif_sejak'])) {
+            @mysqli_query($conn, "ALTER TABLE provider_profiles ADD COLUMN paket_aktif_sejak TIMESTAMP NULL DEFAULT NULL AFTER paket_aktif");
+        }
+    }
+
+    // Pastikan tabel pengajuan paket layanan & slot unggulan provider (Model #4 & #2) tersedia
+    @mysqli_query($conn, "
+        CREATE TABLE IF NOT EXISTS provider_paket_orders (
+            id_order INT NOT NULL AUTO_INCREMENT,
+            id_provider INT NOT NULL,
+            kode_paket VARCHAR(30) NOT NULL,
+            nama_paket VARCHAR(120) NOT NULL,
+            harga INT NOT NULL,
+            status_order VARCHAR(30) NOT NULL DEFAULT 'menunggu_konfirmasi',
+            catatan_provider TEXT DEFAULT NULL,
+            catatan_admin TEXT DEFAULT NULL,
+            id_admin_verifikator INT DEFAULT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (id_order),
+            KEY idx_order_provider (id_provider, status_order)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
 
@@ -705,5 +741,170 @@ function simba_get_beasiswa_tahap(mysqli $conn, int $id_beasiswa): array {
     }
 
     return $stages;
+}
+
+/**
+ * Katalog resmi paket layanan Provider SIMBA (1 Instansi = 1 Program Beasiswa, harga maks Rp 200.000).
+ * Menggabungkan Model #4 (Sewa Infrastruktur Sistem per Batch) dan Model #2 (Slot Beasiswa Unggulan).
+ */
+function simba_get_paket_catalog(): array {
+    return [
+        'reguler' => [
+            'kode'        => 'reguler',
+            'nama'        => 'Paket Reguler Batch',
+            'harga'       => 100000,
+            'harga_label' => 'Rp 100.000',
+            'periode'     => 'per Batch (1 Program Beasiswa)',
+            'is_unggulan' => false,
+            'tagline'     => 'Sewa Infrastruktur Sistem Seleksi Lengkap per Gelombang',
+            'fitur'       => [
+                'Maksimal 1 Program Beasiswa aktif per instansi',
+                'Custom rangkaian tahapan seleksi mandiri (beasiswa_tahap)',
+                'Formulir pendaftaran online & upload KTM, Transkrip, Dokumen Pendukung',
+                'Dashboard Screening Berkas, Catatan Revisi, & Audit Trail otomatis',
+                'Cetak Bukti Lolos PDF mahasiswa & Export Rekap Penerima CSV',
+                'Penayangan program di daftar reguler portal utama SIMBA',
+            ],
+        ],
+        'unggulan' => [
+            'kode'        => 'unggulan',
+            'nama'        => 'Paket Unggulan Batch (All-In)',
+            'harga'       => 200000,
+            'harga_label' => 'Rp 200.000',
+            'periode'     => 'per Batch (1 Program Beasiswa + Slot Unggulan)',
+            'is_unggulan' => true,
+            'tagline'     => 'Sewa Sistem Lengkap + Slot Sorotan Paling Banyak Diminati',
+            'fitur'       => [
+                'Seluruh fitur Paket Reguler Batch (1 Program Beasiswa / instansi)',
+                'Slot "Beasiswa Unggulan" di posisi teratas beranda SIMBA',
+                'Kartu sorotan khusus & pita label "Paling Banyak Diminati"',
+                'Prioritas review keabsahan legalitas & program oleh Admin SIMBA',
+                'Eksposur lebih tinggi untuk menarik kandidat mahasiswa terbaik',
+            ],
+        ],
+        'upgrade_unggulan' => [
+            'kode'        => 'upgrade_unggulan',
+            'nama'        => 'Upgrade Slot Beasiswa Unggulan',
+            'harga'       => 100000,
+            'harga_label' => '+Rp 100.000',
+            'periode'     => 'Selisih Upgrade dari Reguler ke Unggulan (Total Rp 200.000)',
+            'is_unggulan' => true,
+            'tagline'     => 'Aktifkan Sorotan Paling Banyak Diminati pada Program Anda',
+            'fitur'       => [
+                'Mengaktifkan is_unggulan pada program beasiswa milik instansi',
+                'Tampil di posisi teratas beranda dengan pita "Paling Banyak Diminati"',
+                'Cukup membayar selisih Rp 100.000 dari Paket Reguler Batch',
+            ],
+        ],
+    ];
+}
+
+/**
+ * Hitung jumlah program beasiswa milik provider yang sedang aktif tayang atau menunggu review.
+ * Digunakan untuk menegakkan aturan 1 Instansi = 1 Program Beasiswa.
+ */
+function simba_count_provider_active_beasiswa(mysqli $conn, int $id_provider): int {
+    if ($id_provider <= 0) {
+        return 0;
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $stmt = @mysqli_prepare($conn, "
+        SELECT COUNT(*) AS total
+        FROM beasiswa
+        WHERE id_provider = ?
+          AND LOWER(COALESCE(status_review, 'disetujui')) IN ('menunggu_review', 'disetujui')
+    ");
+    if (!$stmt) {
+        return 0;
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_provider);
+    if (!@mysqli_stmt_execute($stmt)) {
+        return 0;
+    }
+
+    $res = mysqli_stmt_get_result($stmt);
+    $row = $res ? mysqli_fetch_assoc($res) : null;
+    return (int) ($row['total'] ?? 0);
+}
+
+/**
+ * Ambil status paket langganan aktif beserta pengajuan terakhir milik satu Provider.
+ */
+function simba_get_provider_paket_status(mysqli $conn, int $id_provider): array {
+    simba_ensure_verifikasi_schema($conn);
+
+    $result = [
+        'paket_aktif'       => 'belum_aktif',
+        'paket_aktif_sejak' => null,
+        'pending_order'     => null,
+        'riwayat_orders'    => [],
+    ];
+
+    if ($id_provider <= 0) {
+        return $result;
+    }
+
+    $profil = simba_get_provider_profile($conn, $id_provider);
+    if ($profil) {
+        $result['paket_aktif']       = strtolower(trim((string) ($profil['paket_aktif'] ?? 'belum_aktif'))) ?: 'belum_aktif';
+        $result['paket_aktif_sejak'] = $profil['paket_aktif_sejak'] ?? null;
+    }
+
+    $stmt = @mysqli_prepare($conn, "SELECT * FROM provider_paket_orders WHERE id_provider = ? ORDER BY id_order DESC");
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "i", $id_provider);
+        if (@mysqli_stmt_execute($stmt)) {
+            $res = mysqli_stmt_get_result($stmt);
+            while ($res && ($row = mysqli_fetch_assoc($res))) {
+                $result['riwayat_orders'][] = $row;
+                if ($result['pending_order'] === null && strtolower(trim((string) ($row['status_order'] ?? ''))) === 'menunggu_konfirmasi') {
+                    $result['pending_order'] = $row;
+                }
+            }
+        }
+    }
+
+    return $result;
+}
+
+/**
+ * Ambil daftar seluruh pengajuan paket Provider untuk ditinjau & diaktifkan Admin SIMBA.
+ */
+function simba_get_all_paket_orders(mysqli $conn, string $filter_status = ''): array {
+    simba_ensure_verifikasi_schema($conn);
+
+    $orders = [];
+    $base_sql = "
+        SELECT o.*,
+               u.nama_lengkap AS akun_pic_nama, u.email AS akun_email,
+               pp.nama_instansi, pp.jenis_instansi, pp.no_telp_instansi, pp.paket_aktif
+        FROM provider_paket_orders o
+        JOIN users u ON o.id_provider = u.id_user
+        LEFT JOIN provider_profiles pp ON o.id_provider = pp.id_user
+    ";
+
+    $filter_clean = strtolower(trim($filter_status));
+    if ($filter_clean !== '' && in_array($filter_clean, ['menunggu_konfirmasi', 'aktif', 'ditolak'], true)) {
+        $stmt = @mysqli_prepare($conn, $base_sql . " WHERE LOWER(o.status_order) = ? ORDER BY o.id_order DESC");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "s", $filter_clean);
+            if (@mysqli_stmt_execute($stmt)) {
+                $res = mysqli_stmt_get_result($stmt);
+                while ($res && ($r = mysqli_fetch_assoc($res))) {
+                    $orders[] = $r;
+                }
+            }
+        }
+    } else {
+        $res = @mysqli_query($conn, $base_sql . " ORDER BY FIELD(o.status_order, 'menunggu_konfirmasi', 'aktif', 'ditolak'), o.id_order DESC");
+        while ($res && ($r = mysqli_fetch_assoc($res))) {
+            $orders[] = $r;
+        }
+    }
+
+    return $orders;
 }
 ?>

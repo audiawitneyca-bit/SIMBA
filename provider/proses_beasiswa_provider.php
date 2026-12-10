@@ -53,6 +53,12 @@ if (isset($_GET['hapus'])) {
 
 // 2. Proses Pengajuan Program Beasiswa Baru + Custom Tahapan (POST ajukan)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajukan'])) {
+    // Aturan bisnis SIMBA: 1 Instansi (Provider) maksimal 1 program beasiswa aktif/diajukan
+    if (simba_count_provider_active_beasiswa($conn, $id_provider) >= 1) {
+        header("Location: ../pages/kelola_beasiswa_provider.php?error=" . urlencode("Batas 1 Instansi = 1 Program Beasiswa: Instansi Anda sudah memiliki 1 program aktif/menunggu review. Hapus program lama terlebih dahulu jika ingin mengajukan program baru."));
+        exit;
+    }
+
     // Validasi Anti-SCAM sisi server: seluruh profil wajib & dokumen legalitas harus sudah lengkap
     $profil = simba_get_provider_profile($conn, $id_provider);
     $check  = simba_validate_provider_anti_scam($profil);
@@ -113,14 +119,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajukan'])) {
 
     $penyelenggara   = trim((string) ($profil['nama_instansi'] ?? ''));
     $persyaratan_val = $persyaratan !== '' ? $persyaratan : null;
+    $is_unggulan_val = (strtolower(trim((string) ($profil['paket_aktif'] ?? ''))) === 'unggulan') ? 1 : 0;
 
     mysqli_begin_transaction($conn);
     try {
         $stmt_b = mysqli_prepare($conn, "
             INSERT INTO beasiswa (
                 id_provider, nama_beasiswa, penyelenggara, benefit, deskripsi,
-                persyaratan, jenjang, jurusan, kuota, deadline, status, status_review
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aktif', 'menunggu_review')
+                persyaratan, jenjang, jurusan, kuota, deadline, status, status_review, is_unggulan
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aktif', 'menunggu_review', ?)
         ");
         if (!$stmt_b) {
             throw new RuntimeException("Gagal menyiapkan penyimpanan program beasiswa.");
@@ -128,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajukan'])) {
 
         mysqli_stmt_bind_param(
             $stmt_b,
-            "isssssssis",
+            "isssssssisi",
             $id_provider,
             $nama_beasiswa,
             $penyelenggara,
@@ -138,7 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajukan'])) {
             $jenjang,
             $jurusan,
             $kuota,
-            $deadline
+            $deadline,
+            $is_unggulan_val
         );
         if (!mysqli_stmt_execute($stmt_b)) {
             throw new RuntimeException("Gagal menyimpan program beasiswa.");
