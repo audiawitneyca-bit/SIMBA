@@ -43,6 +43,12 @@ $tot_provider = $q_provider ? (int)(mysqli_fetch_assoc($q_provider)['total'] ?? 
 $q_pendaftar   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran");
 $tot_pendaftar = (int)(mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0);
 
+// Hitung pengajuan paket layanan provider yang menunggu konfirmasi Admin
+$tot_paket_pending = 0;
+if (function_exists('simba_get_all_paket_orders')) {
+    $tot_paket_pending = count(simba_get_all_paket_orders($conn, 'menunggu_konfirmasi'));
+}
+
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
@@ -101,8 +107,9 @@ if ($has_status_review) {
             <a href="review_beasiswa_admin.php" class="menu-item" title="Review Beasiswa Provider">
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Review Beasiswa</span>
-                <?php if ($tot_pending_rev > 0): ?>
-                    <span class="notif-badge" title="Pengajuan menunggu review"><?= $tot_pending_rev ?></span>
+                <?php $tot_review_notif = $tot_pending_rev + $tot_paket_pending; ?>
+                <?php if ($tot_review_notif > 0): ?>
+                    <span class="notif-badge" title="Pengajuan program / paket menunggu review"><?= $tot_review_notif ?></span>
                 <?php endif; ?>
             </a>
             <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
@@ -153,6 +160,12 @@ if ($has_status_review) {
                 <div class="dash-alert alert-warning" data-persist="true">
                     <i class="ri-shield-keyhole-fill"></i>
                     <span>Ada <strong><?= $tot_pending_rev ?></strong> pengajuan program beasiswa baru dari Provider menunggu review legalitas &amp; kelayakan. <a href="review_beasiswa_admin.php" style="text-decoration:underline; font-weight:800;">Review sekarang &rarr;</a></span>
+                </div>
+            <?php endif; ?>
+            <?php if ($tot_paket_pending > 0): ?>
+                <div class="dash-alert alert-info" data-persist="true">
+                    <i class="ri-vip-crown-fill"></i>
+                    <span>Ada <strong><?= $tot_paket_pending ?></strong> pengajuan paket layanan Provider menunggu konfirmasi aktivasi MOU/administrasi. <a href="review_beasiswa_admin.php?tab=paket" style="text-decoration:underline; font-weight:800;">Konfirmasi paket &rarr;</a></span>
                 </div>
             <?php endif; ?>
 
