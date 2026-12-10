@@ -419,11 +419,21 @@
     border-color: var(--orange);
 }
 
-/* Beasiswa Cards */
+/* Beasiswa Cards — adaptif padat tanpa rongga (2x2 untuk 4 program, 1x3 untuk 3 program) */
 .beasiswa-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 22px;
+}
+
+.beasiswa-grid:has(> .beasiswa-card:only-child) {
+    grid-template-columns: 1fr;
+}
+
+.beasiswa-grid:has(> .beasiswa-card:nth-child(3):last-child),
+.beasiswa-grid:has(> .beasiswa-card:nth-child(6):last-child),
+.beasiswa-grid:has(> .beasiswa-card:nth-child(9):last-child) {
+    grid-template-columns: repeat(3, 1fr);
 }
 
 .beasiswa-card {
@@ -1433,6 +1443,25 @@
     box-shadow: var(--shadow-sm);
     border: 1px solid rgba(85, 26, 139, 0.08);
     margin-bottom: 22px;
+}
+
+.applicant-meta-grid-wide {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 1100px) {
+    .applicant-meta-grid-wide {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .applicant-meta-grid-wide {
+        grid-template-columns: 1fr;
+    }
 }
 
 .screening-panel-title {
