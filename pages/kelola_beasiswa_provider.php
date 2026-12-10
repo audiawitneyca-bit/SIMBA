@@ -97,6 +97,16 @@ if ($has_id_provider) {
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
+
+// Aturan bisnis SIMBA: 1 Instansi = 1 Program Beasiswa aktif/menunggu review
+$active_beasiswa_count = function_exists('simba_count_provider_active_beasiswa')
+    ? (int) simba_count_provider_active_beasiswa($conn, $id_provider)
+    : 0;
+$quota_program_penuh = ($active_beasiswa_count >= 1);
+$paket_status        = function_exists('simba_get_provider_paket_status')
+    ? simba_get_provider_paket_status($conn, $id_provider)
+    : ['paket_aktif' => 'belum_aktif'];
+$paket_aktif         = $paket_status['paket_aktif'] ?? 'belum_aktif';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -138,6 +148,10 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 <?php if (!$profil_lengkap): ?>
                     <span class="notif-badge">!</span>
                 <?php endif; ?>
+            </a>
+            <a href="paket_provider.php" class="menu-item" title="Paket & Layanan Instansi">
+                <i class="ri-vip-crown-line"></i>
+                <span class="sidebar-text">Paket &amp; Layanan</span>
             </a>
             <a href="kelola_beasiswa_provider.php" class="menu-item active" title="Ajukan & Kelola Beasiswa">
                 <i class="ri-award-line"></i>
@@ -207,6 +221,29 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                         Anda wajib melengkapi seluruh identitas resmi instansi &amp; mengunggah dokumen legalitas terlebih dahulu di halaman
                         <a href="profil_provider.php" style="font-weight:800; text-decoration:underline;">Profil &amp; Legalitas Instansi &rarr;</a>
                         sebelum dapat mengirimkan program beasiswa untuk di-review Admin SIMBA.
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Info Aturan 1 Instansi = 1 Program Beasiswa -->
+            <?php if ($quota_program_penuh): ?>
+                <div class="dash-alert alert-warning" data-persist="true" style="align-items:flex-start;">
+                    <i class="ri-information-fill" style="margin-top:2px;"></i>
+                    <div>
+                        <strong>Kuota 1 Program Beasiswa per Instansi Sudah Terpakai (<?= $active_beasiswa_count ?> / 1):</strong>
+                        Setiap instansi hanya dapat memiliki <strong>1 program beasiswa</strong> aktif atau sedang menunggu review Admin dalam satu batch.
+                        Jika ingin mengajukan program baru, silakan hapus program lama pada tabel di bawah terlebih dahulu (atau tunggu hasil review jika ditolak).
+                        Ingin menaikkan eksposur program Anda di beranda? <a href="paket_provider.php" style="font-weight:800; text-decoration:underline;">Cek Paket &amp; Slot Unggulan &rarr;</a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="dash-alert alert-info" data-persist="true" style="align-items:flex-start;">
+                    <i class="ri-award-fill" style="margin-top:2px;"></i>
+                    <div>
+                        <strong>Ketentuan 1 Instansi = 1 Program Beasiswa:</strong>
+                        Instansi Anda memiliki kuota <strong>1 program beasiswa per batch</strong> (saat ini terpakai: <strong>0 / 1</strong>).
+                        Status paket layanan Anda: <strong><?= $paket_aktif === 'unggulan' ? 'Paket Unggulan Batch (All-In)' : ($paket_aktif === 'reguler' ? 'Paket Reguler Batch' : 'Belum Aktif') ?></strong>
+                        &mdash; <a href="paket_provider.php" style="font-weight:800; text-decoration:underline;">Kelola Paket &amp; Layanan &rarr;</a>
                     </div>
                 </div>
             <?php endif; ?>
@@ -375,7 +412,11 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                 Program akan tayang di halaman utama SIMBA segera setelah disetujui oleh Admin SIMBA.
                             </span>
 
-                            <?php if ($profil_lengkap): ?>
+                            <?php if ($quota_program_penuh): ?>
+                                <button type="button" class="btn btn-quota-full btn-lg" disabled title="Kuota 1 instansi = 1 program beasiswa sudah terpakai">
+                                    <i class="ri-forbid-line"></i> Kuota 1 Program Instansi Terpakai
+                                </button>
+                            <?php elseif ($profil_lengkap): ?>
                                 <button type="submit" name="ajukan" class="btn btn-orange btn-lg">
                                     <i class="ri-send-plane-fill"></i> Ajukan Program ke Admin SIMBA
                                 </button>

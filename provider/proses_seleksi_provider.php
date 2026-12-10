@@ -17,6 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $id_provider        = (int) $_SESSION['id_user'];
+
+// Gate Anti-SCAM: Instansi WAJIB sudah di-ACC Admin SIMBA sebelum memproses seleksi pendaftar
+$verif_instansi = simba_get_provider_verifikasi_status($conn, $id_provider);
+if (!$verif_instansi['is_verified']) {
+    header("Location: ../pages/dashboard_provider.php?error=" . urlencode($verif_instansi['message']));
+    exit;
+}
+
 $id_pendaftaran     = (int) ($_POST['id_pendaftaran'] ?? 0);
 $status             = strtolower(trim($_POST['status'] ?? ''));
 $tahap_input        = trim((string) ($_POST['tahap_verifikasi'] ?? ''));

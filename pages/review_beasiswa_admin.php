@@ -33,10 +33,19 @@ if ($res_tt && mysqli_num_rows($res_tt) > 0) {
     $has_tahap_table = true;
 }
 
-// Filter tab aktif (?tab=menunggu_review|disetujui|ditolak|semua)
+// Filter tab aktif (?tab=menunggu_review|disetujui|ditolak|semua|paket)
 $active_tab = isset($_GET['tab']) ? strtolower(trim($_GET['tab'])) : 'menunggu_review';
-if (!in_array($active_tab, ['menunggu_review', 'disetujui', 'ditolak', 'semua'], true)) {
+if (!in_array($active_tab, ['menunggu_review', 'disetujui', 'ditolak', 'semua', 'paket'], true)) {
     $active_tab = 'menunggu_review';
+}
+
+// Ambil seluruh pengajuan paket layanan Provider secara defensif
+$paket_orders      = function_exists('simba_get_all_paket_orders') ? simba_get_all_paket_orders($conn) : [];
+$cnt_paket_pending = 0;
+foreach ($paket_orders as $po) {
+    if (strtolower(trim((string) ($po['status_order'] ?? ''))) === 'menunggu_konfirmasi') {
+        $cnt_paket_pending++;
+    }
 }
 
 // Ambil seluruh pengajuan program beasiswa beserta profil instansi provider (jika tersedia)
@@ -137,8 +146,9 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
             <a href="review_beasiswa_admin.php" class="menu-item active" title="Review Beasiswa Provider">
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Review Beasiswa</span>
-                <?php if ($cnt_menunggu > 0): ?>
-                    <span class="notif-badge" title="Pengajuan menunggu review"><?= $cnt_menunggu ?></span>
+                <?php $tot_admin_badge = $cnt_menunggu + $cnt_paket_pending; ?>
+                <?php if ($tot_admin_badge > 0): ?>
+                    <span class="notif-badge" title="Pengajuan program / paket menunggu review"><?= $tot_admin_badge ?></span>
                 <?php endif; ?>
             </a>
             <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
@@ -199,7 +209,7 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
             <?php endif; ?>
 
             <!-- Tab Filter Status Review -->
-            <div class="monitor-tabs" role="tablist" aria-label="Filter Status Review Beasiswa">
+            <div class="monitor-tabs" role="tablist" aria-label="Filter Status Review Beasiswa & Paket">
                 <a href="review_beasiswa_admin.php?tab=menunggu_review" class="monitor-tab tab-revisi <?= $active_tab === 'menunggu_review' ? 'active' : '' ?>">
                     <span class="tab-dot"></span> Menunggu Review (<?= $cnt_menunggu ?>)
                 </a>
@@ -212,9 +222,121 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 <a href="review_beasiswa_admin.php?tab=semua" class="monitor-tab <?= $active_tab === 'semua' ? 'active' : '' ?>">
                     <span class="tab-dot"></span> Semua Pengajuan (<?= count($list_all) ?>)
                 </a>
+                <a href="review_beasiswa_admin.php?tab=paket" class="monitor-tab tab-paket <?= $active_tab === 'paket' ? 'active' : '' ?>">
+                    <i class="ri-vip-crown-fill" style="color:var(--orange);"></i> Konfirmasi Paket Provider
+                    <?php if ($cnt_paket_pending > 0): ?>
+                        <span class="tab-count-badge"><?= $cnt_paket_pending ?></span>
+                    <?php endif; ?>
+                </a>
             </div>
 
-            <?php if (count($filtered_list) > 0): ?>
+            <?php if ($active_tab === 'paket'): ?>
+                <!-- ================= TAB KONFIRMASI PAKET LAYANAN PROVIDER ================= -->
+                <div class="dash-alert alert-info" data-persist="true">
+                    <i class="ri-handshake-fill"></i>
+                    <span><strong>Aktivasi Paket Layanan Provider:</strong> Setelah kesepakatan MOU &amp; pembayaran administratif (Rp 100.000 Reguler / Rp 200.000 Unggulan / +Rp 100.000 Upgrade) dikonfirmasi di luar sistem, klik <strong>Aktifkan Paket</strong> agar status paket &amp; slot unggulan instansi aktif otomatis di portal.</span>
+                </div>
+
+                <?php if (count($paket_orders) > 0): ?>
+                    <div class="review-queue-list">
+                        <?php foreach ($paket_orders as $ord):
+                            $oid        = (int) $ord['id_order'];
+                            $st_ord     = strtolower(trim((string) ($ord['status_order'] ?? 'menunggu_konfirmasi')));
+                            $inst_name  = trim((string) ($ord['nama_instansi'] ?? '')) !== '' ? $ord['nama_instansi'] : ($ord['akun_pic_nama'] ?? 'Provider Instansi');
+                            $is_upg     = in_array(strtolower((string) ($ord['kode_paket'] ?? '')), ['unggulan', 'upgrade_unggulan'], true);
+
+                            $ord_cls    = 'badge-pending';
+                            $ord_label  = 'Menunggu Konfirmasi';
+                            if ($st_ord === 'aktif') { $ord_cls = 'badge-approved'; $ord_label = 'Paket Aktif'; }
+                            elseif ($st_ord === 'ditolak') { $ord_cls = 'badge-rejected'; $ord_label = 'Ditolak'; }
+                        ?>
+                            <article class="review-program-card paket-admin-card <?= $st_ord === 'menunggu_konfirmasi' ? 'is-pending-order' : '' ?>">
+                                <div class="review-program-head">
+                                    <div>
+                                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                                            <span class="status-badge <?= $ord_cls ?>"><?= $ord_label ?></span>
+                                            <span class="meta-tag tag-provider">
+                                                <i class="ri-building-2-line"></i> <?= htmlspecialchars($inst_name) ?>
+                                            </span>
+                                            <?php if (!empty($ord['jenis_instansi'])): ?>
+                                                <span class="meta-tag"><?= htmlspecialchars($ord['jenis_instansi']) ?></span>
+                                            <?php endif; ?>
+                                            <span class="meta-tag">Order #<?= $oid ?></span>
+                                        </div>
+                                        <h3>
+                                            <i class="<?= $is_upg ? 'ri-vip-crown-fill' : 'ri-server-line' ?>" style="color:var(--orange);"></i>
+                                            <?= htmlspecialchars($ord['nama_paket']) ?>
+                                        </h3>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                        <span class="paket-order-price-pill">
+                                            Rp <?= number_format((int) ($ord['harga'] ?? 0), 0, ',', '.') ?>
+                                        </span>
+                                        <span class="deadline-pill">
+                                            <i class="ri-time-line"></i>
+                                            <?= !empty($ord['created_at']) ? date('d M Y, H:i', strtotime($ord['created_at'])) : '-' ?>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="applicant-meta-grid" style="margin-bottom:14px;">
+                                    <div class="applicant-meta-item">
+                                        <span>Instansi &amp; PIC</span>
+                                        <strong><?= htmlspecialchars($inst_name) ?> (<?= htmlspecialchars($ord['akun_pic_nama'] ?? '-') ?>)</strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Kontak Email / Telepon</span>
+                                        <strong><?= htmlspecialchars(($ord['akun_email'] ?? '-') . (!empty($ord['no_telp_instansi']) ? ' • ' . $ord['no_telp_instansi'] : '')) ?></strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Paket Saat Ini di Profil</span>
+                                        <strong><?= htmlspecialchars(ucwords(str_replace('_', ' ', (string) ($ord['paket_aktif'] ?? 'belum_aktif')))) ?></strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Kode Paket Diajukan</span>
+                                        <strong><code><?= htmlspecialchars($ord['kode_paket']) ?></code></strong>
+                                    </div>
+                                </div>
+
+                                <?php if (!empty($ord['catatan_provider'])): ?>
+                                    <div class="audit-note" style="margin-top:0; margin-bottom:14px;">
+                                        <i class="ri-chat-3-line"></i>
+                                        <div><strong>Catatan Provider:</strong> <?= nl2br(htmlspecialchars($ord['catatan_provider'])) ?></div>
+                                    </div>
+                                <?php endif; ?>
+
+                                <form action="../admin/proses_paket_admin.php" method="POST" class="review-decision-bar">
+                                    <input type="hidden" name="id_order" value="<?= $oid ?>">
+                                    <div style="flex:1; min-width:240px;">
+                                        <label for="catatanPaket<?= $oid ?>" style="display:block; font-size:0.78rem; font-weight:700; color:var(--purple-dark); margin-bottom:5px;">
+                                            Catatan Konfirmasi Admin SIMBA (tampil di Riwayat Paket Provider)
+                                        </label>
+                                        <input type="text" id="catatanPaket<?= $oid ?>" name="catatan_admin" class="dash-input"
+                                               value="<?= htmlspecialchars($ord['catatan_admin'] ?? '') ?>"
+                                               placeholder="Contoh: MOU & pembayaran Rp <?= number_format((int) ($ord['harga'] ?? 0), 0, ',', '.') ?> terkonfirmasi. Paket aktif!">
+                                    </div>
+                                    <div class="review-decision-actions">
+                                        <button type="submit" name="keputusan" value="aktif" class="btn btn-orange">
+                                            <i class="ri-checkbox-circle-fill"></i> Aktifkan Paket
+                                        </button>
+                                        <button type="submit" name="keputusan" value="ditolak" class="btn btn-reject-outline"
+                                                onclick="return confirm('Tolak pengajuan paket layanan ini?')">
+                                            <i class="ri-close-circle-line"></i> Tolak
+                                        </button>
+                                    </div>
+                                </form>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="empty-state">
+                        <i class="ri-vip-crown-line"></i>
+                        <h4>Belum Ada Pengajuan Paket Provider</h4>
+                        <p>Permintaan aktivasi Paket Reguler Batch (Rp 100.000), Paket Unggulan Batch (Rp 200.000), atau Upgrade Unggulan dari Provider akan muncul di sini.</p>
+                    </div>
+                <?php endif; ?>
+
+            <?php elseif (count($filtered_list) > 0): ?>
                 <div class="review-queue-list">
                     <?php foreach ($filtered_list as $item):
                         $bid     = (int) $item['id_beasiswa'];
