@@ -21,6 +21,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $id_provider      = (int) $_SESSION['id_user'];
+
+// Gate Anti-SCAM: Instansi WAJIB melengkapi profil & sudah di-ACC Admin SIMBA sebelum boleh memilih langganan
+$verif_instansi = simba_get_provider_verifikasi_status($conn, $id_provider);
+if (!$verif_instansi['is_verified']) {
+    header("Location: ../pages/dashboard_provider.php?error=" . urlencode($verif_instansi['message']));
+    exit;
+}
+
 $kode_paket       = strtolower(trim($_POST['kode_paket'] ?? ''));
 $catatan_provider = trim($_POST['catatan_provider'] ?? '');
 
