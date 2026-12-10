@@ -2579,3 +2579,429 @@
         padding: 10px 0 !important;
     }
 }
+
+/* ==========================================================================
+   AUDIT TRAIL TIMELINE, INDIKATOR KUOTA REAL-TIME, RESET FILTER & ALERT UX
+   ========================================================================== */
+
+/* 1. Alert Auto-Dismiss & Tombol Tutup (×) */
+.dash-alert {
+    position: relative;
+    overflow: hidden;
+    padding-right: 46px;
+    transition: opacity 0.32s ease, transform 0.32s ease, max-height 0.34s ease, margin 0.34s ease, padding 0.34s ease;
+}
+
+.dash-alert > i {
+    flex-shrink: 0;
+    font-size: 1.15rem;
+}
+
+.dash-alert-close {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(29, 20, 39, 0.08);
+    color: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.dash-alert-close:hover {
+    background: rgba(29, 20, 39, 0.16);
+    transform: translateY(-50%) scale(1.06);
+}
+
+.dash-alert.is-dismissing {
+    opacity: 0;
+    transform: translateY(-8px);
+    max-height: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-width: 0 !important;
+    pointer-events: none;
+}
+
+.dash-alert-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: currentColor;
+    opacity: 0.28;
+    transform-origin: left center;
+    animation: simbaAlertProgress linear forwards;
+}
+
+@keyframes simbaAlertProgress {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+
+/* 2. Indikator Sisa Kuota Real-Time & Kartu Kuota Penuh */
+.kuota-pill.kuota-low {
+    background: #fff4ec;
+    color: #c2410c;
+    border: 1px solid rgba(255, 117, 24, 0.35);
+}
+
+.kuota-pill.kuota-full {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+}
+
+.beasiswa-card.is-quota-full {
+    border-color: rgba(220, 38, 38, 0.18);
+    background: linear-gradient(180deg, #ffffff 0%, #fffafa 100%);
+}
+
+.beasiswa-card.is-quota-full:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.btn-quota-full,
+.btn-quota-full:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+    border-color: #fecaca;
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+    opacity: 0.9;
+}
+
+/* 3. Tombol Reset Filter */
+.btn-reset-filter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-radius: 50px;
+    border: 1.5px solid #dfd2ee;
+    background: #faf7fd;
+    color: var(--purple);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.22s ease;
+}
+
+.btn-reset-filter i {
+    font-size: 0.95rem;
+    transition: transform 0.3s ease;
+}
+
+.btn-reset-filter:hover {
+    background: var(--purple-soft);
+    border-color: var(--purple);
+    color: var(--purple-dark);
+}
+
+.btn-reset-filter:hover i {
+    transform: rotate(-180deg);
+}
+
+.btn-reset-filter.has-active-filter {
+    background: var(--orange-soft);
+    border-color: var(--orange);
+    color: #c2410c;
+    box-shadow: 0 4px 12px rgba(255, 117, 24, 0.18);
+}
+
+.btn-reset-filter.has-active-filter:hover {
+    background: var(--orange);
+    color: var(--white);
+}
+
+/* 4. Komponen Timeline Riwayat Verifikasi (Audit Trail) */
+.audit-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 50px;
+    background: var(--purple-soft);
+    color: var(--purple);
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.audit-timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-left: 28px;
+}
+
+.audit-timeline::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 10px;
+    bottom: 10px;
+    width: 2.5px;
+    border-radius: 99px;
+    background: linear-gradient(180deg, rgba(85, 26, 139, 0.35) 0%, rgba(255, 117, 24, 0.28) 100%);
+}
+
+.audit-item {
+    position: relative;
+}
+
+.audit-dot {
+    position: absolute;
+    left: -26px;
+    top: 16px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 3px solid var(--white);
+    box-shadow: 0 0 0 2px rgba(85, 26, 139, 0.16);
+    background: var(--purple);
+}
+
+.audit-dot.dot-pending {
+    background: var(--purple);
+    box-shadow: 0 0 0 2px rgba(85, 26, 139, 0.22);
+}
+
+.audit-dot.dot-revisi {
+    background: var(--orange);
+    box-shadow: 0 0 0 2px rgba(255, 117, 24, 0.28);
+}
+
+.audit-dot.dot-approved {
+    background: #16a34a;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+}
+
+.audit-dot.dot-rejected {
+    background: #dc2626;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.24);
+}
+
+.audit-card-body {
+    background: #faf8fc;
+    border: 1px solid #ebe2f5;
+    border-radius: 16px;
+    padding: 14px 18px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.audit-item.is-latest .audit-card-body {
+    background: linear-gradient(135deg, #fbf8ff 0%, #fffaf6 100%);
+    border-color: rgba(85, 26, 139, 0.24);
+    box-shadow: 0 8px 20px rgba(85, 26, 139, 0.06);
+}
+
+.audit-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-bottom: 10px;
+}
+
+.audit-time,
+.audit-actor {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.79rem;
+    font-weight: 700;
+}
+
+.audit-time {
+    color: var(--text-muted);
+}
+
+.audit-time i {
+    color: var(--orange);
+}
+
+.audit-actor {
+    color: var(--purple);
+    background: rgba(85, 26, 139, 0.08);
+    padding: 3px 10px;
+    border-radius: 50px;
+}
+
+.audit-changes-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+
+.audit-stage-flow {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.88rem;
+    color: var(--purple-dark);
+}
+
+.audit-stage-flow > i:first-child {
+    color: var(--purple);
+}
+
+.audit-before {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.audit-after {
+    color: var(--purple-dark);
+    font-weight: 800;
+}
+
+.audit-arrow {
+    color: var(--orange);
+    font-size: 0.92rem;
+}
+
+.audit-status-flow {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.audit-status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 50px;
+    font-size: 0.77rem;
+    font-weight: 800;
+}
+
+.audit-status-muted {
+    background: #efeaf6;
+    color: var(--text-muted);
+}
+
+.audit-status-pending {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.audit-status-revisi {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.audit-status-approved {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.audit-status-rejected {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.audit-note {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--white);
+    border: 1px solid #eee6f7;
+    border-left: 3.5px solid var(--orange);
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 0.85rem;
+    color: var(--text-dark);
+    line-height: 1.55;
+}
+
+.audit-note i {
+    color: var(--orange);
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.audit-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: #faf8fc;
+    border: 1.5px dashed #dfd2ee;
+    color: var(--text-muted);
+}
+
+.audit-empty i {
+    font-size: 1.65rem;
+    color: var(--purple);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.audit-empty strong {
+    display: block;
+    font-size: 0.92rem;
+    color: var(--purple-dark);
+    margin-bottom: 3px;
+}
+
+.audit-empty p {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    margin: 0;
+}
+
+/* Responsif Desktop & Mobile untuk Filter, Kuota, dan Audit Trail */
+@media (max-width: 720px) {
+    .filter-controls {
+        width: 100%;
+    }
+    .filter-controls .filter-select,
+    .filter-controls .search-box,
+    .filter-controls .btn-reset-filter {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+    .audit-timeline {
+        padding-left: 22px;
+    }
+    .audit-timeline::before {
+        left: 7px;
+    }
+    .audit-dot {
+        left: -21px;
+        width: 14px;
+        height: 14px;
+    }
+    .audit-card-body {
+        padding: 12px 14px;
+    }
+    .audit-changes-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

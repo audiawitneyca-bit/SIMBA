@@ -51,6 +51,13 @@ if ($row_next) $next_id = (int) $row_next['id_pendaftaran'];
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
+
+// Ambil riwayat audit verifikasi (audit trail) secara defensif
+$audit_logs = [];
+if (function_exists('simba_get_log_verifikasi')) {
+    $audit_logs = simba_get_log_verifikasi($conn, $id_pendaftaran);
+}
 
 $tahap_list    = simba_get_tahap_list();
 $cur_status    = strtolower(trim($data['status'] ?? 'menunggu'));
@@ -540,6 +547,100 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                     </div>
                 </div>
             </form>
+
+            <!-- ================= RIWAYAT PERUBAHAN TAHAP & KEPUTUSAN (AUDIT TRAIL) ================= -->
+            <section class="dash-section" style="margin-top: 24px;">
+                <div class="screening-panel audit-trail-card">
+                    <div class="screening-panel-title">
+                        <h3><i class="ri-history-line"></i> Riwayat Perubahan Tahap &amp; Keputusan</h3>
+                        <span class="audit-count-pill">
+                            <i class="ri-shield-check-line"></i> <?= count($audit_logs) ?> Log Audit
+                        </span>
+                    </div>
+
+                    <?php if (count($audit_logs) > 0): ?>
+                        <div class="audit-timeline">
+                            <?php foreach ($audit_logs as $idx => $log):
+                                $st_before   = strtolower(trim((string) ($log['status_sebelum'] ?? '')));
+                                $st_after    = strtolower(trim((string) ($log['status_sesudah'] ?? 'menunggu')));
+                                $th_before   = trim((string) ($log['tahap_sebelum'] ?? ''));
+                                $th_after    = trim((string) ($log['tahap_sesudah'] ?? 'screening'));
+                                $lbl_before  = $th_before !== '' ? simba_get_tahap_label($th_before) : '';
+                                $lbl_after   = simba_get_tahap_label($th_after);
+                                $waktu_log   = !empty($log['created_at']) ? date('d M Y, H:i', strtotime($log['created_at'])) . ' WIB' : '-';
+                                $verifikator = !empty($log['nama_admin']) ? $log['nama_admin'] : 'Admin Verifikator';
+
+                                $dot_cls = 'dot-pending';
+                                $st_cls  = 'audit-status-pending';
+                                $st_icon = 'ri-time-fill';
+                                if ($st_after === 'diterima') {
+                                    $dot_cls = 'dot-approved';
+                                    $st_cls  = 'audit-status-approved';
+                                    $st_icon = 'ri-checkbox-circle-fill';
+                                } elseif ($st_after === 'ditolak') {
+                                    $dot_cls = 'dot-rejected';
+                                    $st_cls  = 'audit-status-rejected';
+                                    $st_icon = 'ri-close-circle-fill';
+                                } elseif ($st_after === 'revisi') {
+                                    $dot_cls = 'dot-revisi';
+                                    $st_cls  = 'audit-status-revisi';
+                                    $st_icon = 'ri-edit-circle-fill';
+                                }
+                            ?>
+                                <div class="audit-item <?= $idx === 0 ? 'is-latest' : '' ?>">
+                                    <span class="audit-dot <?= $dot_cls ?>"></span>
+                                    <div class="audit-card-body">
+                                        <div class="audit-meta-row">
+                                            <span class="audit-time">
+                                                <i class="ri-calendar-schedule-line"></i> <?= htmlspecialchars($waktu_log) ?>
+                                            </span>
+                                            <span class="audit-actor">
+                                                <i class="ri-admin-line"></i> Admin: <?= htmlspecialchars($verifikator) ?>
+                                            </span>
+                                        </div>
+
+                                        <div class="audit-changes-row">
+                                            <div class="audit-stage-flow">
+                                                <i class="ri-flag-2-line"></i>
+                                                <?php if ($lbl_before !== '' && $lbl_before !== $lbl_after): ?>
+                                                    <span class="audit-before"><?= htmlspecialchars($lbl_before) ?></span>
+                                                    <i class="ri-arrow-right-line audit-arrow"></i>
+                                                <?php endif; ?>
+                                                <strong class="audit-after"><?= htmlspecialchars($lbl_after) ?></strong>
+                                            </div>
+
+                                            <div class="audit-status-flow">
+                                                <?php if ($st_before !== '' && $st_before !== $st_after): ?>
+                                                    <span class="audit-status-chip audit-status-muted"><?= htmlspecialchars(ucfirst($st_before)) ?></span>
+                                                    <i class="ri-arrow-right-line audit-arrow"></i>
+                                                <?php endif; ?>
+                                                <span class="audit-status-chip <?= $st_cls ?>">
+                                                    <i class="<?= $st_icon ?>"></i> <?= htmlspecialchars(ucfirst($st_after)) ?>
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <?php if (!empty($log['catatan'])): ?>
+                                            <div class="audit-note">
+                                                <i class="ri-chat-3-line"></i>
+                                                <div><?= nl2br(htmlspecialchars($log['catatan'])) ?></div>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="audit-empty">
+                            <i class="ri-file-history-line"></i>
+                            <div>
+                                <strong>Belum Ada Catatan Audit Verifikasi</strong>
+                                <p>Perubahan tahapan, status seleksi, maupun catatan yang disimpan oleh admin pada pengajuan ini akan otomatis tercatat sebagai jejak audit di sini.</p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </section>
         </div>
     </main>
 
@@ -659,5 +760,6 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
             });
         }
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>

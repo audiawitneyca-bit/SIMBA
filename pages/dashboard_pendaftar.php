@@ -89,6 +89,7 @@ if ($riwayat) {
 $profil_lengkap = !empty($profil_user['nim']) && !empty($profil_user['jenjang']) && !empty($profil_user['jurusan']);
 $css_style_v    = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -294,6 +295,9 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                             <i class="ri-search-line"></i>
                             <input type="text" id="searchBeasiswa" placeholder="Cari nama / penyelenggara...">
                         </div>
+                        <button type="button" id="resetBeasiswaFilter" class="btn-reset-filter" title="Atur ulang semua filter dan pencarian">
+                            <i class="ri-refresh-line"></i> Reset Filter
+                        </button>
                     </div>
                 </div>
 
@@ -309,6 +313,11 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                             $b_jurusan    = $b['jurusan'] ?? 'Semua Jurusan';
                             $b_provider   = $b['penyelenggara'] ?? 'SIMBA Foundation';
                             $b_kuota      = (int)($b['kuota'] ?? 0);
+                            $sisa_kuota   = ($b_kuota > 0 && function_exists('simba_get_sisa_kuota'))
+                                ? (int) simba_get_sisa_kuota($conn, $bid)
+                                : $b_kuota;
+                            $is_kuota_penuh = ($b_kuota > 0 && $sisa_kuota <= 0);
+                            $is_kuota_low   = (!$is_kuota_penuh && $b_kuota > 0 && ($sisa_kuota <= 5 || ($sisa_kuota / max(1, $b_kuota)) <= 0.2));
 
                             $sisa_label = '';
                             $sisa_cls   = '';
@@ -328,13 +337,22 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                 }
                             }
                         ?>
-                            <div class="beasiswa-card"
+                            <div class="beasiswa-card <?= $is_kuota_penuh ? 'is-quota-full' : '' ?>"
                                  data-title="<?= htmlspecialchars(strtolower($b['nama_beasiswa'] . ' ' . $b_provider . ' ' . $b['deskripsi']), ENT_QUOTES, 'UTF-8') ?>"
                                  data-jenjang="<?= htmlspecialchars(strtolower($b_jenjang), ENT_QUOTES, 'UTF-8') ?>"
                                  data-jurusan="<?= htmlspecialchars(strtolower($b_jurusan), ENT_QUOTES, 'UTF-8') ?>"
-                                 data-kuota="<?= $b_kuota ?>">
+                                 data-kuota="<?= $b_kuota ?>"
+                                 data-sisa-kuota="<?= $sisa_kuota ?>">
                                 <div class="b-card-top">
-                                    <span class="kuota-pill"><i class="ri-group-line"></i> Kuota: <?= $b_kuota ?></span>
+                                    <?php if ($is_kuota_penuh): ?>
+                                        <span class="kuota-pill kuota-full" title="Kuota penerima program beasiswa ini telah terpenuhi">
+                                            <i class="ri-error-warning-fill"></i> Kuota Penuh
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="kuota-pill <?= $is_kuota_low ? 'kuota-low' : '' ?>" title="Tersedia <?= $sisa_kuota ?> dari total <?= $b_kuota ?> kuota penerima">
+                                            <i class="ri-group-line"></i> Sisa <?= $sisa_kuota ?> / <?= $b_kuota ?> Kuota
+                                        </span>
+                                    <?php endif; ?>
                                     <span class="deadline-pill <?= $sisa_cls ?>" title="Batas daftar: <?= htmlspecialchars($b['deadline'] ?? '-') ?>">
                                         <i class="ri-calendar-event-line"></i>
                                         <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : '-' ?>
@@ -346,8 +364,10 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                     <span class="meta-tag tag-provider"><i class="ri-building-2-line"></i> <?= htmlspecialchars($b_provider) ?></span>
                                     <span class="meta-tag"><i class="ri-graduation-cap-line"></i> <?= htmlspecialchars($b_jenjang) ?></span>
                                     <span class="meta-tag"><i class="ri-book-open-line"></i> <?= htmlspecialchars($b_jurusan) ?></span>
-                                    <?php if ($is_open): ?>
+                                    <?php if ($is_open && !$is_kuota_penuh): ?>
                                         <span class="meta-tag" style="background:#dcfce7; color:#15803d;"><i class="ri-checkbox-circle-line"></i> Dibuka</span>
+                                    <?php elseif ($is_open && $is_kuota_penuh): ?>
+                                        <span class="meta-tag tag-closed"><i class="ri-forbid-line"></i> Kuota Penuh</span>
                                     <?php else: ?>
                                         <span class="meta-tag tag-closed"><i class="ri-lock-line"></i> Ditutup</span>
                                     <?php endif; ?>
@@ -360,6 +380,10 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                                     <a href="monitoring_status.php" class="btn btn-outline-purple w-100">
                                         <i class="ri-checkbox-circle-line"></i> Sudah Terdaftar (<?= htmlspecialchars(ucfirst($already)) ?>)
                                     </a>
+                                <?php elseif ($is_open && $is_kuota_penuh): ?>
+                                    <button type="button" class="btn btn-quota-full w-100" disabled>
+                                        <i class="ri-forbid-line"></i> Kuota Penuh
+                                    </button>
                                 <?php elseif ($is_open): ?>
                                     <a href="daftar_beasiswa.php?id=<?= $bid ?>" class="btn btn-orange w-100">
                                         Daftar Sekarang <i class="ri-arrow-right-up-line"></i>
@@ -376,6 +400,9 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
                         <i class="ri-search-eye-line"></i>
                         <h4>Program Beasiswa Tidak Ditemukan</h4>
                         <p>Tidak ada program yang cocok dengan filter atau kata kunci pencarianmu. Coba atur ulang filter di atas.</p>
+                        <button type="button" class="btn btn-outline-purple" id="resetBeasiswaFilterEmpty" style="margin-top: 14px; padding: 9px 20px; font-size: 0.86rem;">
+                            <i class="ri-refresh-line"></i> Reset Filter
+                        </button>
                     </div>
                 <?php else: ?>
                     <div class="empty-state">
@@ -676,12 +703,14 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
         });
 
         // 3. Pencarian & Filter Beasiswa (Nama + Jenjang + Jurusan + Kuota)
-        const searchInput   = document.getElementById('searchBeasiswa');
-        const filterJenjang = document.getElementById('filterJenjang');
-        const filterJurusan = document.getElementById('filterJurusan');
-        const filterKuota   = document.getElementById('filterKuota');
-        const cards         = document.querySelectorAll('#beasiswaGrid .beasiswa-card');
-        const emptyFilterEl = document.getElementById('beasiswaFilterEmpty');
+        const searchInput        = document.getElementById('searchBeasiswa');
+        const filterJenjang      = document.getElementById('filterJenjang');
+        const filterJurusan      = document.getElementById('filterJurusan');
+        const filterKuota        = document.getElementById('filterKuota');
+        const resetFilterBtn     = document.getElementById('resetBeasiswaFilter');
+        const resetFilterEmptyEl = document.getElementById('resetBeasiswaFilterEmpty');
+        const cards              = document.querySelectorAll('#beasiswaGrid .beasiswa-card');
+        const emptyFilterEl      = document.getElementById('beasiswaFilterEmpty');
 
         function applyBeasiswaFilters() {
             const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
@@ -709,12 +738,27 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             if (emptyFilterEl) {
                 emptyFilterEl.classList.toggle('hidden', visibleCount > 0 || cards.length === 0);
             }
+
+            if (resetFilterBtn) {
+                const hasFilter = Boolean(kw || fj || fp || fk);
+                resetFilterBtn.classList.toggle('has-active-filter', hasFilter);
+            }
+        }
+
+        function resetBeasiswaFilters() {
+            if (searchInput) searchInput.value = '';
+            if (filterJenjang) filterJenjang.value = '';
+            if (filterJurusan) filterJurusan.value = '';
+            if (filterKuota) filterKuota.value = '';
+            applyBeasiswaFilters();
         }
 
         if (searchInput) searchInput.addEventListener('input', applyBeasiswaFilters);
         if (filterJenjang) filterJenjang.addEventListener('change', applyBeasiswaFilters);
         if (filterJurusan) filterJurusan.addEventListener('change', applyBeasiswaFilters);
         if (filterKuota) filterKuota.addEventListener('change', applyBeasiswaFilters);
+        if (resetFilterBtn) resetFilterBtn.addEventListener('click', resetBeasiswaFilters);
+        if (resetFilterEmptyEl) resetFilterEmptyEl.addEventListener('click', resetBeasiswaFilters);
 
         // 4. Modal Profil Akademik
         const academicModal = document.getElementById('academicModal');
@@ -804,5 +848,6 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             applyAvatar(null);
         });
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>

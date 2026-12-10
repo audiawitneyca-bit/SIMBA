@@ -25,6 +25,7 @@ $q_notif        = mysqli_query($conn, "SELECT COUNT(*) AS baru FROM pendaftaran 
 $jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
 $css_style_v    = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -428,5 +429,6 @@ $css_dash_v     = @filemtime('../assets/css/dashboard.css') ?: time();
             if (e.target === editModal) editModal.classList.remove('show');
         });
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>

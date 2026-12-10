@@ -66,14 +66,28 @@ if ($revisi_id > 0) {
     }
 } else {
     if ($id_beasiswa <= 0 && count($all_beasiswa) > 0) {
-        // Pilih program aktif pertama jika parameter id tidak diisi
+        // Pilih program aktif pertama yang masih memiliki sisa kuota (fallback ke program aktif pertama)
+        $fallback_open_id = 0;
         foreach ($all_beasiswa as $cand) {
             $st_c  = strtolower($cand['status'] ?? 'aktif');
             $exp_c = !empty($cand['deadline']) && $cand['deadline'] < date('Y-m-d');
             if ($st_c === 'aktif' && !$exp_c) {
-                $id_beasiswa = (int) $cand['id_beasiswa'];
-                break;
+                $cand_id    = (int) $cand['id_beasiswa'];
+                $cand_kuota = (int) ($cand['kuota'] ?? 0);
+                $cand_sisa  = ($cand_kuota > 0 && function_exists('simba_get_sisa_kuota'))
+                    ? (int) simba_get_sisa_kuota($conn, $cand_id)
+                    : $cand_kuota;
+                if ($fallback_open_id === 0) {
+                    $fallback_open_id = $cand_id;
+                }
+                if ($cand_kuota <= 0 || $cand_sisa > 0) {
+                    $id_beasiswa = $cand_id;
+                    break;
+                }
             }
+        }
+        if ($id_beasiswa <= 0 && $fallback_open_id > 0) {
+            $id_beasiswa = $fallback_open_id;
         }
     }
 
@@ -139,6 +153,15 @@ $val_alasan   = $is_revisi_mode ? ($revisi_data['alasan_mendaftar'] ?? '') : '';
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
+
+// Hitung indikator sisa kuota real-time secara defensif
+$b_kuota        = $beasiswa ? (int) ($beasiswa['kuota'] ?? 0) : 0;
+$sisa_kuota     = ($beasiswa && $b_kuota > 0 && function_exists('simba_get_sisa_kuota'))
+    ? (int) simba_get_sisa_kuota($conn, $id_beasiswa)
+    : $b_kuota;
+$is_kuota_penuh = ($beasiswa && $b_kuota > 0 && $sisa_kuota <= 0);
+$is_kuota_low   = ($beasiswa && !$is_kuota_penuh && $b_kuota > 0 && ($sisa_kuota <= 5 || ($sisa_kuota / max(1, $b_kuota)) <= 0.2));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -247,7 +270,7 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                 </div>
 
                 <?php if ($is_revisi_mode && (!empty($revisi_data['catatan_admin']) || !empty($revisi_data['catatan_ktm']) || !empty($revisi_data['catatan_transkrip']))): ?>
-                    <div class="dash-alert alert-warning" style="align-items:flex-start;">
+                    <div class="dash-alert alert-warning" data-persist="true" style="align-items:flex-start;">
                         <i class="ri-feedback-fill" style="margin-top:2px; font-size:1.2rem;"></i>
                         <div>
                             <strong>Catatan Revisi dari Admin Verifikator:</strong>
@@ -261,6 +284,13 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                                 <p style="margin-top:2px; font-size:0.86rem;"><strong>• Transkrip:</strong> <?= htmlspecialchars($revisi_data['catatan_transkrip']) ?></p>
                             <?php endif; ?>
                         </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!$is_revisi_mode && $is_kuota_penuh): ?>
+                    <div class="dash-alert alert-error" data-persist="true">
+                        <i class="ri-forbid-fill"></i>
+                        <span><strong>Kuota Penerima Penuh:</strong> Seluruh kuota (<?= $b_kuota ?> penerima) untuk program ini sudah terpenuhi. Silakan pilih program beasiswa lain yang masih tersedia.</span>
                     </div>
                 <?php endif; ?>
 
@@ -285,9 +315,16 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                                     <?php foreach ($all_beasiswa as $opt_b):
                                         $opt_open = (strtolower($opt_b['status'] ?? 'aktif') === 'aktif') && (empty($opt_b['deadline']) || $opt_b['deadline'] >= date('Y-m-d'));
                                         if (!$opt_open && (int)$opt_b['id_beasiswa'] !== $id_beasiswa) continue;
+                                        $opt_kuota = (int) ($opt_b['kuota'] ?? 0);
+                                        $opt_sisa  = ($opt_kuota > 0 && function_exists('simba_get_sisa_kuota'))
+                                            ? (int) simba_get_sisa_kuota($conn, (int)$opt_b['id_beasiswa'])
+                                            : $opt_kuota;
+                                        $opt_quota_txt = ($opt_kuota > 0 && $opt_sisa <= 0)
+                                            ? 'Kuota Penuh'
+                                            : 'Sisa ' . $opt_sisa . '/' . $opt_kuota;
                                     ?>
                                         <option value="<?= (int)$opt_b['id_beasiswa'] ?>" <?= ((int)$opt_b['id_beasiswa'] === $id_beasiswa) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($opt_b['nama_beasiswa']) ?> — <?= htmlspecialchars($opt_b['penyelenggara'] ?? 'SIMBA Foundation') ?>
+                                            <?= htmlspecialchars($opt_b['nama_beasiswa']) ?> — <?= htmlspecialchars($opt_b['penyelenggara'] ?? 'SIMBA Foundation') ?> (<?= $opt_quota_txt ?>)
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -312,7 +349,15 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                             <p class="selected-program-desc"><?= htmlspecialchars($beasiswa['deskripsi']) ?></p>
 
                             <div class="selected-program-chips">
-                                <span class="kuota-pill"><i class="ri-group-line"></i> Kuota: <?= (int)($beasiswa['kuota'] ?? 0) ?> Penerima</span>
+                                <?php if ($is_kuota_penuh): ?>
+                                    <span class="kuota-pill kuota-full">
+                                        <i class="ri-error-warning-fill"></i> Kuota Penuh (0 / <?= $b_kuota ?>)
+                                    </span>
+                                <?php else: ?>
+                                    <span class="kuota-pill <?= $is_kuota_low ? 'kuota-low' : '' ?>">
+                                        <i class="ri-group-line"></i> Sisa <?= $sisa_kuota ?> / <?= $b_kuota ?> Kuota
+                                    </span>
+                                <?php endif; ?>
                                 <span class="meta-tag"><i class="ri-graduation-cap-line"></i> <?= htmlspecialchars($beasiswa['beasiswa_jenjang'] ?? $beasiswa['jenjang'] ?? 'S1 / D3') ?></span>
                                 <span class="meta-tag"><i class="ri-book-open-line"></i> <?= htmlspecialchars($beasiswa['beasiswa_jurusan'] ?? $beasiswa['jurusan'] ?? 'Semua Jurusan') ?></span>
                                 <?php if (!empty($beasiswa['deadline'])): ?>
@@ -516,10 +561,17 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                             <a href="dashboard_pendaftar.php#katalog-beasiswa" class="btn btn-outline-purple" style="padding: 14px 24px;">
                                 <i class="ri-arrow-left-line"></i> Batal
                             </a>
-                            <button type="submit" class="btn btn-orange apply-submit-btn" id="submitApplyBtn" style="flex:1; min-width:240px;">
-                                <i class="ri-send-plane-fill"></i>
-                                <span><?= $is_revisi_mode ? 'Kirim Ulang Perbaikan Berkas' : 'Kirim Pendaftaran & Berkas Beasiswa' ?></span>
-                            </button>
+                            <?php if (!$is_revisi_mode && $is_kuota_penuh): ?>
+                                <button type="button" class="btn btn-quota-full apply-submit-btn" style="flex:1; min-width:240px;" disabled>
+                                    <i class="ri-forbid-line"></i>
+                                    <span>Kuota Penuh — Pendaftaran Ditutup</span>
+                                </button>
+                            <?php else: ?>
+                                <button type="submit" class="btn btn-orange apply-submit-btn" id="submitApplyBtn" style="flex:1; min-width:240px;">
+                                    <i class="ri-send-plane-fill"></i>
+                                    <span><?= $is_revisi_mode ? 'Kirim Ulang Perbaikan Berkas' : 'Kirim Pendaftaran & Berkas Beasiswa' ?></span>
+                                </button>
+                            <?php endif; ?>
                         </div>
                     </section>
                 </form>
@@ -660,5 +712,6 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
             });
         }
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>

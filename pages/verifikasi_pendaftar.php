@@ -54,6 +54,7 @@ if ($pendaftar) {
 $tahap_list  = simba_get_tahap_list();
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -217,6 +218,9 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                             <i class="ri-search-line"></i>
                             <input type="text" id="searchPendaftar" placeholder="Cari mahasiswa / NIM / beasiswa...">
                         </div>
+                        <button type="button" id="resetPendaftarFilter" class="btn-reset-filter" title="Atur ulang semua filter dan pencarian">
+                            <i class="ri-refresh-line"></i> Reset Filter
+                        </button>
                     </div>
                 </div>
 
@@ -377,6 +381,14 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
                                 </tbody>
                             </table>
                         </div>
+                        <div class="empty-state hidden" id="pendaftarFilterEmpty" style="box-shadow:none; padding: 36px 20px;">
+                            <i class="ri-filter-off-line"></i>
+                            <h4>Data Pendaftar Tidak Ditemukan</h4>
+                            <p>Tidak ada pengajuan yang cocok dengan kombinasi filter atau kata kunci pencarian saat ini.</p>
+                            <button type="button" class="btn btn-outline-purple" id="resetPendaftarFilterEmpty" style="margin-top: 14px; padding: 9px 20px; font-size: 0.86rem;">
+                                <i class="ri-refresh-line"></i> Reset Filter
+                            </button>
+                        </div>
                     <?php else: ?>
                         <div class="empty-state">
                             <i class="ri-inbox-archive-line"></i>
@@ -462,10 +474,14 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
         }
 
         // Filter Search, Program Beasiswa, Tahap & Status Pendaftar
-        const searchInput    = document.getElementById('searchPendaftar');
-        const filterBeasiswa = document.getElementById('filterBeasiswa');
-        const filterStatus   = document.getElementById('filterStatus');
-        const filterTahap    = document.getElementById('filterTahap');
+        const searchInput          = document.getElementById('searchPendaftar');
+        const filterBeasiswa       = document.getElementById('filterBeasiswa');
+        const filterStatus         = document.getElementById('filterStatus');
+        const filterTahap          = document.getElementById('filterTahap');
+        const resetPendaftarBtn    = document.getElementById('resetPendaftarFilter');
+        const resetPendaftarEmpty  = document.getElementById('resetPendaftarFilterEmpty');
+        const emptyPendaftarFilter = document.getElementById('pendaftarFilterEmpty');
+        const pendaftarTableEl     = document.getElementById('pendaftarTable');
         const rows = document.querySelectorAll('.pendaftar-row');
 
         function applyPendaftarFilters() {
@@ -473,22 +489,49 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
             const fb = filterBeasiswa ? filterBeasiswa.value.toLowerCase().trim() : '';
             const st = filterStatus ? filterStatus.value.toLowerCase().trim() : '';
             const th = filterTahap ? filterTahap.value.toLowerCase().trim() : '';
+            let visibleCount = 0;
+
             rows.forEach(row => {
-                const matchText     = row.getAttribute('data-search').includes(kw);
+                const matchText     = (row.getAttribute('data-search') || '').includes(kw);
                 const rowBeasiswa   = row.getAttribute('data-beasiswa') || '';
-                const rowStatus     = row.getAttribute('data-status');
-                const rowTahap      = row.getAttribute('data-tahap');
+                const rowStatus     = row.getAttribute('data-status') || '';
+                const rowTahap      = row.getAttribute('data-tahap') || '';
                 const matchBeasiswa = !fb || rowBeasiswa === fb;
                 const matchStatus   = !st || rowStatus === st;
                 const matchTahap    = !th || rowTahap === th;
-                row.style.display   = (matchText && matchBeasiswa && matchStatus && matchTahap) ? '' : 'none';
+                const show          = (matchText && matchBeasiswa && matchStatus && matchTahap);
+                row.style.display   = show ? '' : 'none';
+                if (show) visibleCount++;
             });
+
+            if (emptyPendaftarFilter) {
+                const showEmpty = (visibleCount === 0 && rows.length > 0);
+                emptyPendaftarFilter.classList.toggle('hidden', !showEmpty);
+                if (pendaftarTableEl) {
+                    pendaftarTableEl.style.display = showEmpty ? 'none' : '';
+                }
+            }
+
+            if (resetPendaftarBtn) {
+                const hasFilter = Boolean(kw || fb || st || th);
+                resetPendaftarBtn.classList.toggle('has-active-filter', hasFilter);
+            }
+        }
+
+        function resetPendaftarFilters() {
+            if (searchInput) searchInput.value = '';
+            if (filterBeasiswa) filterBeasiswa.value = '';
+            if (filterStatus) filterStatus.value = '';
+            if (filterTahap) filterTahap.value = '';
+            applyPendaftarFilters();
         }
 
         if (searchInput) searchInput.addEventListener('input', applyPendaftarFilters);
         if (filterBeasiswa) filterBeasiswa.addEventListener('change', applyPendaftarFilters);
         if (filterStatus) filterStatus.addEventListener('change', applyPendaftarFilters);
         if (filterTahap) filterTahap.addEventListener('change', applyPendaftarFilters);
+        if (resetPendaftarBtn) resetPendaftarBtn.addEventListener('click', resetPendaftarFilters);
+        if (resetPendaftarEmpty) resetPendaftarEmpty.addEventListener('click', resetPendaftarFilters);
 
         // Modal Verifikasi Admin
         const verifModal = document.getElementById('verifModal');
@@ -532,5 +575,6 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
             if (e.target === verifModal) verifModal.classList.remove('show');
         });
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>

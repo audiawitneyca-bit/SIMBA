@@ -28,6 +28,7 @@ $tot_lolos = (int)(mysqli_fetch_assoc($q_lolos)['total'] ?? 0);
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
+$js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
 
 // Hitung pendaftar baru yang belum dilihat admin untuk badge notifikasi sidebar
 $last_seen_id   = $_SESSION['last_seen_pendaftar_id'] ?? 0;
@@ -319,5 +320,6 @@ $q_terbaru = mysqli_query($conn, "
             mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
         }
     </script>
+    <script src="../assets/js/dashboard.js?v=<?= $js_dash_v ?>"></script>
 </body>
 </html>
