@@ -24,10 +24,10 @@ Informasi paket layanan **hanya tampil di Portal Provider setelah instansi menda
 | **Model #4 — Sewa Infrastruktur Sistem per Batch** | **Paket Reguler Batch** | **Rp 100.000 / batch** | 1 instansi = 1 program beasiswa aktif, lengkap dengan custom tahapan seleksi (`beasiswa_tahap`), formulir upload berkas (KTM, Transkrip, Pendukung), screening berkas & catatan revisi, Audit Trail (`log_verifikasi`), cetak Bukti Lolos PDF mahasiswa, dan export CSV rekap penerima. |
 | **Model #2 — Slot Beasiswa Unggulan** | **Paket Unggulan Batch (All-In)** *(atau Upgrade +Rp 100.000 dari Reguler)* | **Rp 200.000 / batch** | Mencakup seluruh fitur Paket Reguler Batch **ditambah** aktivasi otomatis sorotan **`is_unggulan = 1`**, kartu sorotan khusus + pita **"Paling Banyak Diminati"** di posisi teratas beranda SIMBA, serta prioritas review oleh Admin SIMBA. |
 
-**Alur Aktivasi Paket (Berbasis MOU / Administrasi):**
-1. Provider mengajukan pilihan paket (`Reguler` Rp 100.000, `Unggulan All-In` Rp 200.000, atau `Upgrade Unggulan` +Rp 100.000) di `pages/paket_provider.php` → tercatat di `provider_paket_orders` dengan status `menunggu_konfirmasi`.
-2. Konfirmasi MOU dan administrasi dilakukan di luar sistem antara Instansi Provider dan Tim SIMBA.
-3. Admin SIMBA memverifikasi & mengaktifkan paket di panel **`Review Beasiswa -> Tab Konfirmasi Paket Provider`** (`pages/review_beasiswa_admin.php?tab=paket` → `admin/proses_paket_admin.php`). Khusus **Paket Unggulan / Upgrade**, sistem otomatis mengaktifkan `is_unggulan = 1` pada program milik Provider tersebut.
+**Alur Aktivasi Paket (Anti-SCAM Gate + Berbasis MOU / Administrasi):**
+1. **Verifikasi Instansi oleh Admin (Anti-SCAM Gate):** Provider melengkapi profil & legalitas di `pages/profil_provider.php` → Admin SIMBA menyetujui di `Review Beasiswa -> Tab Verifikasi Instansi` (`admin/proses_verifikasi_provider.php`) hingga berstatus `terverifikasi`.
+2. **Pengajuan Paket Layanan:** Provider mengajukan pilihan paket (`Reguler` Rp 100.000, `Unggulan All-In` Rp 200.000, atau `Upgrade Unggulan` +Rp 100.000) di `pages/paket_provider.php` → tercatat di `provider_paket_orders` dengan status `menunggu_konfirmasi`.
+3. **Konfirmasi MOU & Aktivasi Admin:** Konfirmasi MOU/administrasi dilakukan di luar sistem dengan Tim SIMBA, lalu Admin SIMBA mengaktifkan paket di panel **`Review Beasiswa -> Tab Konfirmasi Paket Provider`** (`pages/review_beasiswa_admin.php?tab=paket` → `admin/proses_paket_admin.php`). Khusus **Paket Unggulan / Upgrade**, sistem otomatis mengaktifkan `is_unggulan = 1` pada program milik Provider tersebut.
 
 ---
 
@@ -47,7 +47,7 @@ Informasi paket layanan **hanya tampil di Portal Provider setelah instansi menda
 - **Screening Berkas & Seleksi Pelamar (`pages/seleksi_pendaftar_provider.php` & `pages/screening_berkas.php`):** Pratinjau gambar/PDF langsung + *lightbox zoom*, keputusan per dokumen & tahap, pencatatan Audit Trail otomatis, serta Export CSV / Cetak Rekap ter-scope milik instansi.
 
 ### Panel Admin SIMBA (`admin`)
-- **Kurasi Pengajuan & Konfirmasi Paket (`pages/review_beasiswa_admin.php`):** Menyetujui/menolak program beasiswa Provider berbasis kelengkapan legalitas anti-SCAM serta mengonfirmasi aktivasi paket Provider (`Tab Konfirmasi Paket Provider`).
+- **Verifikasi Instansi Anti-SCAM, Kurasi Beasiswa & Konfirmasi Paket (`pages/review_beasiswa_admin.php`):** Menyetujui/menolak legalitas akun Provider (`admin/proses_verifikasi_provider.php`), mengkurasi pengajuan program beasiswa Provider (`admin/proses_review_beasiswa.php`), serta mengonfirmasi aktivasi paket layanan Provider (`Tab Konfirmasi Paket Provider` → `admin/proses_paket_admin.php`).
 - **Pemantauan & Handover (`pages/verifikasi_pendaftar.php`, `pages/cetak_rekap.php`, `admin/export_rekap.php`):** Pantau seluruh pelamar (mode *read-only* agar wewenang seleksi tetap di Provider), cetak rekap berita acara, dan Export CSV UTF-8 BOM berproteksi **CSV/Formula Injection**.
 
 ---
