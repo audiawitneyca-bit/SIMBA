@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Mode 1: Kirim ulang / Perbaikan Berkas (Revisi)
     if ($revisi_id > 0) {
-        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, semester, no_hp, universitas, status FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
+        $q_old = mysqli_prepare($conn, "SELECT id_pendaftaran, id_beasiswa, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, semester, no_hp, universitas, status, tahap_verifikasi FROM pendaftaran WHERE id_pendaftaran = ? AND id_user = ?");
         mysqli_stmt_bind_param($q_old, "ii", $revisi_id, $id_user);
         mysqli_stmt_execute($q_old);
         $res_old = mysqli_stmt_get_result($q_old);
@@ -177,8 +177,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? 'menunggu'
             : ($old['status_transkrip'] ?? 'menunggu');
 
-        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, semester = ?, no_hp = ?, universitas = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, file_pendukung = ?, status_ktm = ?, status_transkrip = ?, status = 'menunggu', tahap_verifikasi = 'screening' WHERE id_pendaftaran = ? AND id_user = ?");
-        mysqli_stmt_bind_param($upd, "dissssssssii", $ipk, $new_semester, $new_no_hp, $new_univ, $alasan_mendaftar, $new_ktm, $new_transkrip, $new_pendukung, $new_status_ktm, $new_status_transkrip, $revisi_id, $id_user);
+        // Pertahankan tahap custom provider bila tersedia, jika tidak gunakan tahap 'screening' standar
+        $revisi_stages = simba_get_beasiswa_tahap($conn, (int) $old['id_beasiswa']);
+        $tahap_revisi  = 'screening';
+        if (count($revisi_stages) > 0) {
+            $valid_keys = array_map(fn($s) => 'tahap_' . (int) $s['id_tahap'], $revisi_stages);
+            $old_t      = trim((string) ($old['tahap_verifikasi'] ?? ''));
+            if (in_array($old_t, $valid_keys, true)) {
+                $tahap_revisi = $old_t;
+            } elseif (in_array('tahap_' . $old_t, $valid_keys, true)) {
+                $tahap_revisi = 'tahap_' . $old_t;
+            } else {
+                $tahap_revisi = $valid_keys[0];
+            }
+        }
+
+        $upd = mysqli_prepare($conn, "UPDATE pendaftaran SET ipk = ?, semester = ?, no_hp = ?, universitas = ?, alasan_mendaftar = ?, file_ktm = ?, file_transkrip = ?, file_pendukung = ?, status_ktm = ?, status_transkrip = ?, status = 'menunggu', tahap_verifikasi = ? WHERE id_pendaftaran = ? AND id_user = ?");
+        mysqli_stmt_bind_param($upd, "disssssssssii", $ipk, $new_semester, $new_no_hp, $new_univ, $alasan_mendaftar, $new_ktm, $new_transkrip, $new_pendukung, $new_status_ktm, $new_status_transkrip, $tahap_revisi, $revisi_id, $id_user);
 
         if (mysqli_stmt_execute($upd)) {
             simba_sync_profil_user($conn, $id_user, $_POST, $ipk);
@@ -195,8 +210,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // Pastikan program beasiswa aktif dan masih dalam tenggat waktu
-    $q_b = mysqli_prepare($conn, "SELECT nama_beasiswa, kuota, deadline, status FROM beasiswa WHERE id_beasiswa = ?");
+    // Pastikan program beasiswa sudah disetujui Admin SIMBA, aktif, dan masih dalam tenggat waktu
+    $q_b = mysqli_prepare($conn, "SELECT nama_beasiswa, kuota, deadline, status, status_review FROM beasiswa WHERE id_beasiswa = ?");
     mysqli_stmt_bind_param($q_b, "i", $id_beasiswa);
     mysqli_stmt_execute($q_b);
     $res_b = mysqli_stmt_get_result($q_b);
@@ -204,6 +219,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$beasiswa) {
         header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Program beasiswa tidak ditemukan."));
+        exit;
+    }
+    $status_review = strtolower(trim((string) ($beasiswa['status_review'] ?? 'disetujui')));
+    if ($status_review !== 'disetujui') {
+        header("Location: ../pages/dashboard_pendaftar.php?error=" . urlencode("Maaf, program beasiswa ini belum disetujui Admin SIMBA sehingga belum dapat didaftari."));
         exit;
     }
     if (!empty($beasiswa['status']) && strtolower($beasiswa['status']) !== 'aktif') {
@@ -269,9 +289,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $path_transkrip = $up_transkrip['path'];
     $path_pendukung = $up_pendukung['path'];
 
-    // Simpan pendaftaran dengan status awal 'menunggu' dan tahap awal 'screening'
-    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, semester, no_hp, universitas, alasan_mendaftar, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, status, tahap_verifikasi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu', 'menunggu', 'screening')");
-    mysqli_stmt_bind_param($stmt, "iidissssss", $id_user, $id_beasiswa, $ipk, $semester_val, $no_hp_val, $univ_val, $alasan_mendaftar, $path_ktm, $path_transkrip, $path_pendukung);
+    // Tentukan tahap awal: gunakan custom tahap pertama dari beasiswa_tahap jika tersedia, else 'screening'
+    $custom_stages = simba_get_beasiswa_tahap($conn, $id_beasiswa);
+    $tahap_awal    = count($custom_stages) > 0
+        ? ('tahap_' . (int) $custom_stages[0]['id_tahap'])
+        : 'screening';
+
+    // Simpan pendaftaran dengan status awal 'menunggu' dan tahap awal yang sesuai
+    $stmt = mysqli_prepare($conn, "INSERT INTO pendaftaran (id_user, id_beasiswa, ipk, semester, no_hp, universitas, alasan_mendaftar, file_ktm, file_transkrip, file_pendukung, status_ktm, status_transkrip, status, tahap_verifikasi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu', 'menunggu', ?)");
+    mysqli_stmt_bind_param($stmt, "iidisssssss", $id_user, $id_beasiswa, $ipk, $semester_val, $no_hp_val, $univ_val, $alasan_mendaftar, $path_ktm, $path_transkrip, $path_pendukung, $tahap_awal);
 
     if (mysqli_stmt_execute($stmt)) {
         $new_id = mysqli_insert_id($conn);

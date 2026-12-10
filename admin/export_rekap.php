@@ -3,8 +3,9 @@ session_start();
 require_once '../config/koneksi.php';
 require_once '../config/tahap_helper.php';
 
-// Proteksi hanya untuk admin
-if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
+// Proteksi untuk Admin SIMBA dan Provider Beasiswa (Provider dibatasi hanya pada program miliknya)
+$cur_role = $_SESSION['role'] ?? '';
+if (!isset($_SESSION['id_user']) || !in_array($cur_role, ['admin', 'provider'], true)) {
     header("Location: ../pages/login.php");
     exit;
 }
@@ -42,8 +43,25 @@ function simba_sanitize_csv_row(array $row): array {
     return array_map('simba_sanitize_csv_cell', $row);
 }
 
+simba_ensure_verifikasi_schema($conn);
+
+$id_actor    = (int) $_SESSION['id_user'];
 $id_beasiswa = isset($_GET['id_beasiswa']) ? (int) $_GET['id_beasiswa'] : 0;
 $rows        = simba_get_rekap_penerima($conn, $id_beasiswa);
+
+if ($cur_role === 'provider') {
+    $owned_ids = [];
+    $stmt_own  = mysqli_prepare($conn, "SELECT id_beasiswa FROM beasiswa WHERE id_provider = ?");
+    mysqli_stmt_bind_param($stmt_own, "i", $id_actor);
+    mysqli_stmt_execute($stmt_own);
+    $res_own = mysqli_stmt_get_result($stmt_own);
+    while ($res_own && ($ob = mysqli_fetch_assoc($res_own))) {
+        $owned_ids[] = (int) $ob['id_beasiswa'];
+    }
+    $rows = array_values(array_filter($rows, function ($r) use ($owned_ids) {
+        return in_array((int) ($r['id_beasiswa'] ?? 0), $owned_ids, true);
+    }));
+}
 
 $filename_suffix = $id_beasiswa > 0 ? '_program_' . $id_beasiswa : '_semua_program';
 $filename        = 'rekap_penerima_simba' . $filename_suffix . '_' . date('Y-m-d') . '.csv';
@@ -74,7 +92,7 @@ fputcsv($output, [
     'Instansi Penyelenggara',
     'Tanggal Daftar',
     'Tanggal Verifikasi',
-    'Catatan / Instruksi Admin'
+    'Catatan / Instruksi Seleksi'
 ]);
 
 $no = 1;

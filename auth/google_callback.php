@@ -193,9 +193,11 @@ $_SESSION['id_user'] = $id_user;
 $_SESSION['nama']    = $nama;
 $_SESSION['role']    = $role;
 
-// 7. Arahkan pengguna ke halaman dasbor
+// 7. Arahkan pengguna ke halaman dasbor sesuai 3 aktor SIMBA
 if ($role === 'admin') {
     header("Location: ../pages/dashboard_admin.php");
+} elseif ($role === 'provider') {
+    header("Location: ../pages/dashboard_provider.php");
 } else {
     header("Location: ../pages/dashboard_pendaftar.php");
 }
