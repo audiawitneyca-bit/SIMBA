@@ -65,7 +65,7 @@ if ($logged_in && $cur_role === 'admin') {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Remix Icon untuk ikon kekinian -->
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= @filemtime('assets/css/style.css') ?: time() ?>">
 </head>
 <body>
 
@@ -207,59 +207,80 @@ if ($logged_in && $cur_role === 'admin') {
                 <p>Pilih kategori beasiswa yang paling sesuai dengan potensi, latar belakang, dan target akademikmu.</p>
             </div>
 
-            <!-- Kartu Pilihan Beasiswa (Dinamis dari Database Admin, Tanpa Kuota) -->
-            <div class="program-cards-grid">
-                <?php if (count($daftar_beasiswa) > 0): ?>
-                    <?php
-                    $icons  = ['ri-medal-fill', 'ri-hand-heart-fill', 'ri-lightbulb-flash-fill', 'ri-award-fill'];
-                    $badges = ['Jalur Unggulan', 'Jalur Afirmasi', 'Jalur Kreatif', 'Program Aktif'];
-                    foreach ($daftar_beasiswa as $index => $b):
-                        $is_featured = (!empty($b['is_unggulan']) && $b['is_unggulan'] == 1);
-                        $icon_class  = $icons[$index % count($icons)];
-                        $badge_text  = $badges[$index % count($badges)];
-                    ?>
-                        <div class="program-card <?= $is_featured ? 'featured-card' : '' ?> reveal">
-                            <?php if ($is_featured): ?>
-                                <div class="popular-ribbon">Paling Banyak Diminati</div>
-                            <?php endif; ?>
+            <!-- Kartu Pilihan Beasiswa (Slider Horizontal bergaya IG Carousel) -->
+            <div class="program-carousel-wrapper reveal" id="programCarousel">
+                <?php if (count($daftar_beasiswa) > 1): ?>
+                    <button type="button" class="carousel-nav-btn carousel-prev" id="programPrev" aria-label="Program sebelumnya">
+                        <i class="ri-arrow-left-s-line"></i>
+                    </button>
+                    <button type="button" class="carousel-nav-btn carousel-next" id="programNext" aria-label="Program berikutnya">
+                        <i class="ri-arrow-right-s-line"></i>
+                    </button>
+                <?php endif; ?>
 
-                            <div class="card-icon <?= $is_featured ? 'white-glass' : ($index % 2 === 0 ? 'purple-soft' : 'orange-soft') ?>">
-                                <i class="<?= $icon_class ?>"></i>
-                            </div>
-                            <span class="card-badge <?= $is_featured ? 'badge-orange' : '' ?>"><?= $badge_text ?></span>
-                            <h3><?= htmlspecialchars($b['nama_beasiswa']) ?></h3>
-                            <p><?= htmlspecialchars($b['deskripsi']) ?></p>
-
-                            <ul class="card-criteria">
-                                <li><i class="ri-building-2-fill"></i> <?= htmlspecialchars($b['penyelenggara'] ?? 'SIMBA Foundation') ?></li>
-                                <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
-                                <?php $jml_t = $tahap_count_map[(int) $b['id_beasiswa']] ?? 0; ?>
-                                <?php if ($jml_t > 0): ?>
-                                    <li><i class="ri-flow-chart"></i> <?= $jml_t ?> Rangkaian Tahap Seleksi</li>
+                <div class="program-cards-track" id="programTrack" tabindex="0" aria-label="Daftar Program Beasiswa">
+                    <?php if (count($daftar_beasiswa) > 0): ?>
+                        <?php
+                        $icons  = ['ri-medal-fill', 'ri-hand-heart-fill', 'ri-lightbulb-flash-fill', 'ri-award-fill', 'ri-rocket-2-fill'];
+                        $badges = ['Jalur Unggulan', 'Jalur Afirmasi', 'Jalur Kreatif', 'Program Mitra', 'Program Khusus'];
+                        foreach ($daftar_beasiswa as $index => $b):
+                            $is_featured = (!empty($b['is_unggulan']) && $b['is_unggulan'] == 1);
+                            $icon_class  = $icons[$index % count($icons)];
+                            $badge_text  = $is_featured ? 'Program Unggulan' : $badges[$index % count($badges)];
+                        ?>
+                            <div class="program-card <?= $is_featured ? 'featured-card' : '' ?>">
+                                <?php if ($is_featured): ?>
+                                    <div class="popular-ribbon">Paling Banyak Diminati</div>
                                 <?php endif; ?>
-                                <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
+
+                                <div class="card-icon <?= $is_featured ? 'white-glass' : ($index % 2 === 0 ? 'purple-soft' : 'orange-soft') ?>">
+                                    <i class="<?= $icon_class ?>"></i>
+                                </div>
+                                <span class="card-badge <?= $is_featured ? 'badge-orange' : '' ?>"><?= $badge_text ?></span>
+                                <h3><?= htmlspecialchars($b['nama_beasiswa']) ?></h3>
+                                <p><?= htmlspecialchars($b['deskripsi']) ?></p>
+
+                                <ul class="card-criteria">
+                                    <li><i class="ri-building-2-fill"></i> <?= htmlspecialchars($b['penyelenggara'] ?? 'Mitra SIMBA') ?></li>
+                                    <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
+                                    <?php $jml_t = $tahap_count_map[(int) $b['id_beasiswa']] ?? 0; ?>
+                                    <?php if ($jml_t > 0): ?>
+                                        <li><i class="ri-flow-chart"></i> <?= $jml_t ?> Rangkaian Tahap Seleksi</li>
+                                    <?php endif; ?>
+                                    <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
+                                </ul>
+                                <?php
+                                    $cta_href = 'pages/register.php';
+                                    if ($logged_in) {
+                                        $cta_href = ($_SESSION['role'] === 'pendaftar')
+                                            ? 'pages/daftar_beasiswa.php?id=' . (int)$b['id_beasiswa']
+                                            : $dash_url;
+                                    }
+                                ?>
+                                <a href="<?= $cta_href ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="program-card">
+                            <div class="card-icon purple-soft"><i class="ri-medal-fill"></i></div>
+                            <span class="card-badge">Info Program</span>
+                            <h3>Program Beasiswa Segera Dibuka</h3>
+                            <p>Pantau terus portal SIMBA untuk informasi pembukaan periode pendaftaran beasiswa terbaru.</p>
+                            <ul class="card-criteria">
+                                <li><i class="ri-calendar-event-fill"></i> Batas Daftar: Segera Hadir</li>
                             </ul>
-                            <?php
-                                $cta_href = 'pages/register.php';
-                                if ($logged_in) {
-                                    $cta_href = ($_SESSION['role'] === 'pendaftar')
-                                        ? 'pages/daftar_beasiswa.php?id=' . (int)$b['id_beasiswa']
-                                        : $dash_url;
-                                }
-                            ?>
-                            <a href="<?= $cta_href ?>" class="btn <?= $is_featured ? 'btn-orange' : 'btn-outline-purple' ?> w-100">Daftar Jalur Ini</a>
+                            <a href="pages/register.php" class="btn btn-outline-purple w-100">Buat Akun Dulu</a>
                         </div>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <div class="program-card reveal">
-                        <div class="card-icon purple-soft"><i class="ri-medal-fill"></i></div>
-                        <span class="card-badge">Info Program</span>
-                        <h3>Program Beasiswa Segera Dibuka</h3>
-                        <p>Pantau terus portal SIMBA untuk informasi pembukaan periode pendaftaran beasiswa terbaru.</p>
-                        <ul class="card-criteria">
-                            <li><i class="ri-calendar-event-fill"></i> Batas Daftar: Segera Hadir</li>
-                        </ul>
-                        <a href="pages/register.php" class="btn btn-outline-purple w-100">Buat Akun Dulu</a>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (count($daftar_beasiswa) > 1): ?>
+                    <div class="carousel-footer">
+                        <div class="carousel-dots" id="programDots" aria-label="Navigasi slide beasiswa"></div>
+                        <span class="carousel-counter" id="programCounter">
+                            <i class="ri-arrow-left-right-line"></i>
+                            Geser atau klik panah &bull; <?= count($daftar_beasiswa) ?> Program Aktif
+                        </span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -460,6 +481,6 @@ if ($logged_in && $cur_role === 'admin') {
         </div>
     </footer>
 
-    <script src="assets/js/script.js"></script>
+    <script src="assets/js/script.js?v=<?= @filemtime('assets/js/script.js') ?: time() ?>"></script>
 </body>
 </html>

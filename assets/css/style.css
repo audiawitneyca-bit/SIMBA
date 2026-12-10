@@ -489,10 +489,131 @@ img {
     object-fit: cover;
 }
 
-/* ================= 4. PROGRAM BEASISWA ================= */
+/* ================= 4. PROGRAM BEASISWA (IG-STYLE CAROUSEL) ================= */
 .programs-section {
     padding: 95px 0;
     background: var(--bg-light);
+}
+
+.program-carousel-wrapper {
+    position: relative;
+}
+
+.program-cards-track {
+    display: flex;
+    gap: 26px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    padding: 16px 6px 26px;
+    margin: -16px -6px 0;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    cursor: grab;
+    outline: none;
+}
+
+.program-cards-track::-webkit-scrollbar {
+    display: none;
+}
+
+.program-cards-track.is-dragging {
+    cursor: grabbing;
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+    user-select: none;
+}
+
+.program-cards-track .program-card {
+    flex: 0 0 calc((100% - 52px) / 3);
+    min-width: calc((100% - 52px) / 3);
+    scroll-snap-align: start;
+}
+
+.carousel-nav-btn {
+    position: absolute;
+    top: 46%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(85, 26, 139, 0.14);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    color: var(--purple-dark);
+    font-size: 1.5rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(44, 11, 78, 0.18);
+    transition: all 0.25s ease;
+}
+
+.carousel-nav-btn:hover:not(:disabled) {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: var(--white);
+    transform: translateY(-50%) scale(1.07);
+}
+
+.carousel-nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.carousel-prev {
+    left: -22px;
+}
+
+.carousel-next {
+    right: -22px;
+}
+
+.carousel-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.carousel-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.carousel-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    background: rgba(85, 26, 139, 0.22);
+    cursor: pointer;
+    transition: width 0.28s ease, background 0.28s ease;
+}
+
+.carousel-dot.active {
+    width: 28px;
+    background: var(--orange);
+}
+
+.carousel-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.carousel-counter i {
+    color: var(--orange);
+    font-size: 0.95rem;
 }
 
 .program-cards-grid {
@@ -589,11 +710,11 @@ img {
 .featured-card {
     background: var(--gradient-card);
     color: var(--white);
-    transform: scale(1.03);
+    box-shadow: 0 18px 36px rgba(85, 26, 139, 0.24);
 }
 
 .featured-card:hover {
-    transform: scale(1.03) translateY(-10px);
+    transform: translateY(-10px);
 }
 
 .popular-ribbon {
@@ -982,6 +1103,16 @@ img {
     .program-cards-grid, .awardee-gallery {
         grid-template-columns: 1fr;
     }
+    .program-cards-track .program-card {
+        flex: 0 0 calc((100% - 26px) / 2);
+        min-width: calc((100% - 26px) / 2);
+    }
+    .carousel-prev {
+        left: -10px;
+    }
+    .carousel-next {
+        right: -10px;
+    }
     .featured-card {
         transform: scale(1);
     }
@@ -1021,5 +1152,26 @@ img {
     }
     .benefits-grid, .stats-grid, .footer-grid, .philosophy-cards {
         grid-template-columns: 1fr;
+    }
+    .program-cards-track {
+        gap: 16px;
+        padding: 12px 4px 20px;
+        margin: -12px -4px 0;
+    }
+    .program-cards-track .program-card {
+        flex: 0 0 88%;
+        min-width: 88%;
+        scroll-snap-align: center;
+    }
+    .carousel-nav-btn {
+        width: 38px;
+        height: 38px;
+        font-size: 1.25rem;
+    }
+    .carousel-prev {
+        left: 4px;
+    }
+    .carousel-next {
+        right: 4px;
     }
 }
