@@ -132,6 +132,10 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Profil &amp; Legalitas</span>
             </a>
+            <a href="paket_provider.php" class="menu-item" title="Paket & Layanan Instansi">
+                <i class="ri-vip-crown-line"></i>
+                <span class="sidebar-text">Paket &amp; Layanan</span>
+            </a>
             <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
                 <i class="ri-award-line"></i>
                 <span class="sidebar-text">Program Beasiswa</span>

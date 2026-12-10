@@ -152,6 +152,29 @@ if ($has_id_provider) {
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
+
+// Status Paket Layanan Instansi secara defensif
+$paket_status = function_exists('simba_get_provider_paket_status')
+    ? simba_get_provider_paket_status($conn, $id_provider)
+    : ['paket_aktif' => 'belum_aktif', 'paket_aktif_sejak' => null, 'pending_order' => null, 'riwayat_orders' => []];
+$paket_aktif   = $paket_status['paket_aktif'] ?? 'belum_aktif';
+$pending_order = $paket_status['pending_order'] ?? null;
+$active_prog   = function_exists('simba_count_provider_active_beasiswa')
+    ? simba_count_provider_active_beasiswa($conn, $id_provider)
+    : $cnt_disetujui + $cnt_menunggu_rev;
+
+$paket_label_short = 'Belum Aktif';
+$paket_badge_cls   = 'badge-pending';
+$paket_hint        = 'Pilih Paket Reguler (Rp 100.000/batch) atau Paket Unggulan All-In (Rp 200.000/batch) untuk layanan penuh SIMBA.';
+if ($paket_aktif === 'unggulan') {
+    $paket_label_short = 'Paket Unggulan Batch (All-In)';
+    $paket_badge_cls   = 'badge-approved';
+    $paket_hint        = 'Slot sorotan "Paling Banyak Diminati" di beranda utama & fitur lengkap SIMBA sudah aktif untuk instansi Anda.';
+} elseif ($paket_aktif === 'reguler') {
+    $paket_label_short = 'Paket Reguler Batch';
+    $paket_badge_cls   = 'badge-revisi';
+    $paket_hint        = 'Sewa sistem seleksi aktif (1 Program/Instansi). Ingin tampil teratas di beranda? Upgrade ke Unggulan hanya +Rp 100.000.';
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -192,6 +215,13 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 <span class="sidebar-text">Profil &amp; Legalitas</span>
                 <?php if (!$profil_lengkap): ?>
                     <span class="notif-badge" title="Profil instansi belum lengkap">!</span>
+                <?php endif; ?>
+            </a>
+            <a href="paket_provider.php" class="menu-item" title="Paket & Layanan Instansi">
+                <i class="ri-vip-crown-line"></i>
+                <span class="sidebar-text">Paket &amp; Layanan</span>
+                <?php if ($pending_order !== null): ?>
+                    <span class="notif-badge" title="Pengajuan paket menunggu konfirmasi">1</span>
                 <?php endif; ?>
             </a>
             <a href="kelola_beasiswa_provider.php" class="menu-item" title="Ajukan & Kelola Beasiswa">
@@ -292,6 +322,34 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                         </a>
                     <?php endif; ?>
                 </div>
+            </section>
+
+            <!-- ================= BANNER RINGKAS STATUS PAKET LAYANAN INSTANSI ================= -->
+            <section class="paket-mini-banner <?= $paket_aktif === 'unggulan' ? 'is-unggulan' : '' ?>">
+                <div class="paket-mini-left">
+                    <div class="summary-icon <?= $paket_aktif === 'unggulan' ? 'icon-orange' : 'icon-purple' ?>">
+                        <i class="<?= $paket_aktif === 'unggulan' ? 'ri-vip-crown-fill' : 'ri-vip-crown-line' ?>"></i>
+                    </div>
+                    <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                            <h4>Status Paket Layanan: <?= htmlspecialchars($paket_label_short) ?></h4>
+                            <span class="status-badge <?= $paket_badge_cls ?>" style="padding:3px 10px; font-size:0.73rem;">
+                                <?= htmlspecialchars($paket_label_short) ?>
+                            </span>
+                            <span class="meta-tag"><i class="ri-award-line"></i> <?= $active_prog ?> / 1 Program</span>
+                            <?php if ($pending_order !== null): ?>
+                                <span class="status-badge badge-pending" style="padding:3px 10px; font-size:0.73rem;">
+                                    <i class="ri-time-fill"></i> Menunggu Konfirmasi Admin
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <p><?= htmlspecialchars($paket_hint) ?></p>
+                    </div>
+                </div>
+                <a href="paket_provider.php" class="btn <?= $paket_aktif === 'unggulan' ? 'btn-outline-purple' : 'btn-orange' ?>" style="white-space:nowrap;">
+                    <i class="ri-vip-crown-line"></i>
+                    <?= $paket_aktif === 'reguler' ? 'Upgrade ke Unggulan' : ($paket_aktif === 'unggulan' ? 'Detail Paket & Riwayat' : 'Lihat & Pilih Paket') ?>
+                </a>
             </section>
 
             <!-- ================= RINGKASAN METRIK PROVIDER ================= -->

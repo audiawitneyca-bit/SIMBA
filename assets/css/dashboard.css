@@ -3496,3 +3496,411 @@
         padding: 18px 16px;
     }
 }
+
+/* ==========================================================================
+   MODUL PAKET & LAYANAN PROVIDER (MODEL #4 SEWA BATCH & MODEL #2 UNGGULAN)
+   ========================================================================== */
+
+/* 1. Kartu Status Paket Aktif Instansi (paket_provider.php) */
+.paket-status-card {
+    background: var(--white);
+    border-radius: 22px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow-sm);
+    border: 1.5px solid rgba(85, 26, 139, 0.1);
+}
+
+.paket-status-card.is-reguler {
+    border-color: rgba(85, 26, 139, 0.25);
+    background: linear-gradient(135deg, #ffffff 0%, #faf6ff 100%);
+}
+
+.paket-status-card.is-unggulan {
+    border-color: rgba(255, 117, 24, 0.35);
+    background: linear-gradient(135deg, #ffffff 0%, #fff7f0 55%, #f9f3ff 100%);
+}
+
+.paket-status-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+}
+
+.paket-status-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--purple);
+}
+
+.paket-status-main h3 {
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    margin-bottom: 4px;
+}
+
+.paket-status-main p {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+
+.paket-active-since {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #15803d;
+    background: #dcfce7;
+    padding: 4px 12px;
+    border-radius: 50px;
+}
+
+.paket-pending-box {
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 1.5px solid #fde68a;
+    border-left: 4px solid var(--orange);
+}
+
+.paket-pending-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* 2. Banner Ringkas Paket di Dashboard Provider */
+.paket-mini-banner {
+    background: var(--white);
+    border-radius: 20px;
+    padding: 18px 22px;
+    margin-bottom: 26px;
+    box-shadow: var(--shadow-sm);
+    border: 1.5px solid rgba(85, 26, 139, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.paket-mini-banner.is-unggulan {
+    border-color: rgba(255, 117, 24, 0.32);
+    background: linear-gradient(135deg, #ffffff 0%, #fff8f3 100%);
+}
+
+.paket-mini-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    min-width: 250px;
+}
+
+.paket-mini-left h4 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+}
+
+.paket-mini-left p {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* 3. Banner Upgrade Cepat Reguler -> Unggulan (+Rp 100.000) */
+.paket-upgrade-banner {
+    background: linear-gradient(135deg, #2c0b4e 0%, #551A8B 60%, #9b2c7c 100%);
+    color: var(--white);
+    border-radius: 22px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+    box-shadow: 0 16px 36px rgba(85, 26, 139, 0.22);
+}
+
+.paket-upgrade-info {
+    flex: 1;
+    min-width: 260px;
+}
+
+.paket-upgrade-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 50px;
+    background: rgba(255, 117, 24, 0.24);
+    border: 1px solid rgba(255, 179, 128, 0.5);
+    color: #ffd0ad;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    margin-bottom: 8px;
+}
+
+.paket-upgrade-info h3 {
+    font-size: 1.2rem;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.paket-upgrade-info p {
+    font-size: 0.88rem;
+    color: #efe4fc;
+    line-height: 1.55;
+}
+
+/* 4. Grid 2 Kartu Perbandingan Paket Utama */
+.paket-pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+    align-items: stretch;
+}
+
+.paket-card {
+    position: relative;
+    background: var(--white);
+    border-radius: 24px;
+    padding: 30px 28px;
+    box-shadow: var(--shadow-sm);
+    border: 1.5px solid #e7ddf2;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.paket-card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--shadow-lg);
+}
+
+.paket-card-featured {
+    background: linear-gradient(160deg, #2c0b4e 0%, #551A8B 58%, #9b2c7c 100%);
+    color: var(--white);
+    border-color: rgba(255, 117, 24, 0.55);
+    box-shadow: 0 20px 44px rgba(85, 26, 139, 0.24);
+}
+
+.paket-featured-ribbon {
+    position: absolute;
+    top: -13px;
+    right: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 50px;
+    background: var(--orange);
+    color: var(--white);
+    font-size: 0.75rem;
+    font-weight: 800;
+    box-shadow: 0 8px 18px rgba(255, 117, 24, 0.42);
+}
+
+.paket-tag-reguler,
+.paket-tag-unggulan {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 50px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+.paket-tag-reguler {
+    background: var(--purple-soft);
+    color: var(--purple);
+}
+
+.paket-tag-unggulan {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffd0ad;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.paket-card-head h3 {
+    font-size: 1.38rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    margin-bottom: 6px;
+}
+
+.paket-card-featured .paket-card-head h3 {
+    color: var(--white);
+}
+
+.paket-tagline {
+    font-size: 0.87rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.paket-card-featured .paket-tagline {
+    color: #e9d9fb;
+}
+
+.paket-price-row {
+    margin: 20px 0;
+    padding: 16px 0;
+    border-top: 1px dashed #e6dbf3;
+    border-bottom: 1px dashed #e6dbf3;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.paket-card-featured .paket-price-row {
+    border-color: rgba(255, 255, 255, 0.22);
+}
+
+.paket-price-amount {
+    font-size: 2.05rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    letter-spacing: -0.5px;
+}
+
+.paket-card-featured .paket-price-amount {
+    color: var(--white);
+}
+
+.paket-price-period {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.paket-card-featured .paket-price-period {
+    color: #f3e8ff;
+}
+
+.paket-feature-list {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin-bottom: 26px;
+    flex: 1;
+}
+
+.paket-feature-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 0.88rem;
+    line-height: 1.48;
+    color: var(--text-dark);
+}
+
+.paket-card-featured .paket-feature-list li {
+    color: #f8f4ff;
+}
+
+.paket-feature-list li i {
+    color: #16a34a;
+    font-size: 1.1rem;
+    margin-top: 1px;
+    flex-shrink: 0;
+}
+
+.paket-card-featured .paket-feature-list li i {
+    color: #ffb380;
+}
+
+.paket-card-cta {
+    margin-top: auto;
+}
+
+/* Modal Ringkasan Paket */
+.paket-modal-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #faf6ff 0%, #fff8f3 100%);
+    border: 1.5px solid #e6d8f5;
+    margin-bottom: 18px;
+}
+
+.paket-modal-price {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--orange);
+    white-space: nowrap;
+}
+
+/* 5. Tab & Kartu Konfirmasi Paket Provider di Admin */
+.tab-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 50px;
+    background: #ef4444;
+    color: var(--white);
+    font-size: 0.72rem;
+    font-weight: 800;
+    margin-left: 4px;
+}
+
+.paket-admin-card.is-pending-order {
+    border-color: rgba(255, 117, 24, 0.38);
+    box-shadow: 0 12px 28px rgba(255, 117, 24, 0.08);
+}
+
+.paket-order-price-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 50px;
+    background: var(--purple-soft);
+    color: var(--purple-dark);
+    font-size: 0.92rem;
+    font-weight: 800;
+}
+
+@media (max-width: 900px) {
+    .paket-pricing-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .paket-status-card,
+    .paket-card,
+    .paket-upgrade-banner {
+        padding: 20px 18px;
+    }
+    .paket-status-main {
+        flex-direction: column;
+    }
+    .paket-price-amount {
+        font-size: 1.7rem;
+    }
+    .paket-featured-ribbon {
+        right: 14px;
+        font-size: 0.7rem;
+    }
+}
