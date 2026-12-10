@@ -76,27 +76,31 @@ function handleScroll() {
 window.addEventListener('scroll', handleScroll);
 handleScroll(); // Panggil saat halaman pertama dimuat
 
-// 5. Instagram-Style Horizontal Slider untuk Kartu Program Beasiswa
+// 5. Infinite Looping Horizontal Slider untuk Kartu Program Beasiswa
 (function initProgramCarousel() {
+    const wrapper = document.getElementById('programCarousel');
     const track = document.getElementById('programTrack');
     const prevBtn = document.getElementById('programPrev');
     const nextBtn = document.getElementById('programNext');
     const dotsWrap = document.getElementById('programDots');
     if (!track) return;
 
-    const cards = Array.from(track.querySelectorAll('.program-card'));
-    if (cards.length <= 1) return;
+    const originalCards = Array.from(track.querySelectorAll('.program-card'));
+    const totalOriginal = originalCards.length;
+    if (totalOriginal <= 1) return;
 
-    function getStepWidth() {
-        if (cards.length >= 2) {
-            return cards[1].offsetLeft - cards[0].offsetLeft;
-        }
-        return cards[0].offsetWidth;
-    }
-
-    function getMaxScroll() {
-        return Math.max(0, track.scrollWidth - track.clientWidth);
-    }
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let isLooping = false;
+    let isDown = false;
+    let isPaused = false;
+    let isInView = true;
+    let startX = 0;
+    let startScroll = 0;
+    let hasDragged = false;
+    let settleTimer = null;
+    let rafId = null;
+    let autoTimer = null;
+    let pendingTargetIdx = null;
 
     function getVisibleCount() {
         const w = window.innerWidth;
@@ -105,89 +109,235 @@ handleScroll(); // Panggil saat halaman pertama dimuat
         return 3;
     }
 
-    function getTotalStops() {
-        const visible = getVisibleCount();
-        return Math.max(1, cards.length - visible + 1);
+    function getAllCards() {
+        return Array.from(track.querySelectorAll('.program-card'));
+    }
+
+    function getStepWidth() {
+        const all = getAllCards();
+        if (all.length >= 2) {
+            return all[1].offsetLeft - all[0].offsetLeft;
+        }
+        return all[0] ? all[0].offsetWidth : 1;
+    }
+
+    function jumpInstant(leftPos) {
+        track.style.scrollBehavior = 'auto';
+        track.style.scrollSnapType = 'none';
+        track.scrollLeft = leftPos;
+        void track.offsetWidth;
+        track.style.scrollSnapType = '';
+        track.style.scrollBehavior = '';
+    }
+
+    function makeClone(card) {
+        const clone = card.cloneNode(true);
+        clone.dataset.clone = 'true';
+        clone.setAttribute('aria-hidden', 'true');
+        clone.classList.add('active');
+        clone.querySelectorAll('a, button').forEach(el => {
+            el.setAttribute('tabindex', '-1');
+        });
+        return clone;
+    }
+
+    function teardownClones() {
+        track.querySelectorAll('.program-card[data-clone="true"]').forEach(el => el.remove());
+        isLooping = false;
+    }
+
+    function setupLoopMode() {
+        const shouldLoop = totalOriginal > getVisibleCount();
+        teardownClones();
+
+        if (!shouldLoop) {
+            jumpInstant(0);
+            buildDots();
+            updateControls();
+            stopAutoPlay();
+            return;
+        }
+
+        // Pastikan kartu asli terlihat agar tidak menunggu reveal saat di-slide
+        originalCards.forEach(card => card.classList.add('active'));
+
+        // Kloning 1 set penuh di awal dan 1 set penuh di akhir agar loop mulus 360 derajat
+        const prefixFrag = document.createDocumentFragment();
+        const suffixFrag = document.createDocumentFragment();
+        originalCards.forEach(card => {
+            prefixFrag.appendChild(makeClone(card));
+            suffixFrag.appendChild(makeClone(card));
+        });
+
+        track.insertBefore(prefixFrag, track.firstChild);
+        track.appendChild(suffixFrag);
+        isLooping = true;
+
+        const step = getStepWidth();
+        jumpInstant(totalOriginal * step);
+
+        buildDots();
+        updateControls();
+        startAutoPlay();
+    }
+
+    function getRawIndex() {
+        const step = getStepWidth() || 1;
+        return Math.round(track.scrollLeft / step);
+    }
+
+    function getActiveOriginalIndex() {
+        if (!isLooping) return 0;
+        const rawIdx = getRawIndex();
+        return ((rawIdx - totalOriginal) % totalOriginal + totalOriginal) % totalOriginal;
+    }
+
+    function recenterIfNeeded() {
+        if (!isLooping || isDown) return;
+        const step = getStepWidth();
+        if (!step) return;
+
+        const rawIdx = getRawIndex();
+        if (rawIdx < totalOriginal) {
+            const offset = track.scrollLeft - rawIdx * step;
+            jumpInstant((rawIdx + totalOriginal) * step + offset);
+        } else if (rawIdx >= totalOriginal * 2) {
+            const offset = track.scrollLeft - rawIdx * step;
+            jumpInstant((rawIdx - totalOriginal) * step + offset);
+        }
     }
 
     function buildDots() {
         if (!dotsWrap) return;
-        const stops = getTotalStops();
         dotsWrap.innerHTML = '';
-        for (let i = 0; i < stops; i++) {
+        if (!isLooping) return;
+
+        for (let i = 0; i < totalOriginal; i++) {
             const dot = document.createElement('button');
             dot.type = 'button';
             dot.className = 'carousel-dot' + (i === 0 ? ' active' : '');
             dot.setAttribute('aria-label', 'Slide ' + (i + 1));
-            dot.addEventListener('click', () => scrollToIndex(i));
+            dot.addEventListener('click', () => {
+                recenterIfNeeded();
+                const step = getStepWidth();
+                track.scrollTo({ left: (totalOriginal + i) * step, behavior: 'smooth' });
+                resetAutoPlay();
+            });
             dotsWrap.appendChild(dot);
         }
     }
 
-    function getCurrentIndex() {
-        const step = getStepWidth() || 1;
-        const maxIdx = getTotalStops() - 1;
-        if (getMaxScroll() > 0 && track.scrollLeft >= getMaxScroll() - 6) {
-            return maxIdx;
-        }
-        return Math.min(maxIdx, Math.max(0, Math.round(track.scrollLeft / step)));
-    }
-
-    function scrollToIndex(idx) {
-        const maxIdx = getTotalStops() - 1;
-        const clamped = Math.min(maxIdx, Math.max(0, idx));
-        const step = getStepWidth();
-        const targetLeft = clamped === maxIdx ? getMaxScroll() : clamped * step;
-        track.scrollTo({ left: targetLeft, behavior: 'smooth' });
-    }
-
     function updateControls() {
-        const maxScroll = getMaxScroll();
-        const canSlide = maxScroll > 6;
-        const activeIdx = getCurrentIndex();
+        const activeIdx = getActiveOriginalIndex();
 
         if (prevBtn) {
-            prevBtn.style.display = canSlide ? 'grid' : 'none';
-            prevBtn.disabled = track.scrollLeft <= 6;
+            prevBtn.style.display = isLooping ? 'grid' : 'none';
+            prevBtn.disabled = false;
         }
         if (nextBtn) {
-            nextBtn.style.display = canSlide ? 'grid' : 'none';
-            nextBtn.disabled = track.scrollLeft >= maxScroll - 6;
+            nextBtn.style.display = isLooping ? 'grid' : 'none';
+            nextBtn.disabled = false;
         }
         if (dotsWrap) {
-            dotsWrap.style.display = canSlide ? 'flex' : 'none';
+            dotsWrap.style.display = isLooping ? 'flex' : 'none';
             Array.from(dotsWrap.children).forEach((dot, i) => {
                 dot.classList.toggle('active', i === activeIdx);
             });
         }
     }
 
+    function stepSlide(delta) {
+        if (!isLooping) return;
+        let baseIdx;
+        if (pendingTargetIdx !== null && pendingTargetIdx + delta >= 1 && pendingTargetIdx + delta < totalOriginal * 3 - 1) {
+            baseIdx = pendingTargetIdx;
+        } else {
+            recenterIfNeeded();
+            baseIdx = getRawIndex();
+        }
+        const step = getStepWidth();
+        const targetIdx = baseIdx + delta;
+        pendingTargetIdx = targetIdx;
+        track.scrollTo({ left: targetIdx * step, behavior: 'smooth' });
+    }
+
+    function stopAutoPlay() {
+        if (autoTimer) {
+            clearInterval(autoTimer);
+            autoTimer = null;
+        }
+    }
+
+    function startAutoPlay() {
+        stopAutoPlay();
+        if (!isLooping || prefersReducedMotion.matches) return;
+        autoTimer = setInterval(() => {
+            if (!isPaused && !isDown && isInView && !document.hidden) {
+                stepSlide(1);
+            }
+        }, 4200);
+    }
+
+    function resetAutoPlay() {
+        if (isLooping && !prefersReducedMotion.matches) {
+            startAutoPlay();
+        }
+    }
+
     if (prevBtn) {
-        prevBtn.addEventListener('click', () => scrollToIndex(getCurrentIndex() - 1));
+        prevBtn.addEventListener('click', () => {
+            stepSlide(-1);
+            resetAutoPlay();
+        });
     }
     if (nextBtn) {
-        nextBtn.addEventListener('click', () => scrollToIndex(getCurrentIndex() + 1));
+        nextBtn.addEventListener('click', () => {
+            stepSlide(1);
+            resetAutoPlay();
+        });
     }
 
     // Keyboard arrow support
     track.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight') {
             e.preventDefault();
-            scrollToIndex(getCurrentIndex() + 1);
+            stepSlide(1);
+            resetAutoPlay();
         } else if (e.key === 'ArrowLeft') {
             e.preventDefault();
-            scrollToIndex(getCurrentIndex() - 1);
+            stepSlide(-1);
+            resetAutoPlay();
         }
     });
 
-    // Mouse drag-to-slide support (seperti geser postingan IG di desktop)
-    let isDown = false;
-    let startX = 0;
-    let startScroll = 0;
-    let hasDragged = false;
+    // Pause otomatis saat user hover / fokus / sentuh agar tidak mengganggu saat membaca
+    if (wrapper) {
+        wrapper.addEventListener('mouseenter', () => { isPaused = true; });
+        wrapper.addEventListener('mouseleave', () => { isPaused = false; });
+        wrapper.addEventListener('focusin', () => { isPaused = true; });
+        wrapper.addEventListener('focusout', () => { isPaused = false; });
+        wrapper.addEventListener('touchstart', () => { isPaused = true; }, { passive: true });
+        wrapper.addEventListener('touchend', () => {
+            isPaused = false;
+            resetAutoPlay();
+        }, { passive: true });
+    }
 
+    // Pause saat carousel berada di luar layar
+    if ('IntersectionObserver' in window && wrapper) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                isInView = entry.isIntersecting;
+            });
+        }, { threshold: 0.2 });
+        observer.observe(wrapper);
+    }
+
+    // Mouse drag-to-slide support
     track.addEventListener('mousedown', (e) => {
-        if (e.target.closest('a, button')) return;
+        if (!isLooping || e.target.closest('a, button')) return;
+        pendingTargetIdx = null;
+        recenterIfNeeded();
         isDown = true;
         hasDragged = false;
         startX = e.pageX - track.offsetLeft;
@@ -200,7 +350,10 @@ handleScroll(); // Panggil saat halaman pertama dimuat
         isDown = false;
         track.classList.remove('is-dragging');
         if (hasDragged) {
-            scrollToIndex(getCurrentIndex());
+            const step = getStepWidth();
+            const snapped = getRawIndex();
+            track.scrollTo({ left: snapped * step, behavior: 'smooth' });
+            resetAutoPlay();
         }
     });
 
@@ -212,17 +365,40 @@ handleScroll(); // Panggil saat halaman pertama dimuat
         track.scrollLeft = startScroll - walk;
     });
 
-    let scrollTimer = null;
+    // Sinkronisasi dot & teleport diam-diam saat scroll selesai (seamless infinite loop)
     track.addEventListener('scroll', () => {
-        if (scrollTimer) cancelAnimationFrame(scrollTimer);
-        scrollTimer = requestAnimationFrame(updateControls);
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(updateControls);
+
+        if (settleTimer) clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => {
+            pendingTargetIdx = null;
+            recenterIfNeeded();
+            updateControls();
+        }, 160);
     }, { passive: true });
 
+    if ('onscrollend' in window) {
+        track.addEventListener('scrollend', () => {
+            if (settleTimer) clearTimeout(settleTimer);
+            pendingTargetIdx = null;
+            recenterIfNeeded();
+            updateControls();
+        });
+    }
+
+    let lastVisibleCount = getVisibleCount();
     window.addEventListener('resize', () => {
-        buildDots();
-        updateControls();
+        const curVisible = getVisibleCount();
+        if (curVisible !== lastVisibleCount) {
+            lastVisibleCount = curVisible;
+            setupLoopMode();
+        } else if (isLooping) {
+            const active = getActiveOriginalIndex();
+            jumpInstant((totalOriginal + active) * getStepWidth());
+            updateControls();
+        }
     });
 
-    buildDots();
-    updateControls();
+    setupLoopMode();
 })();

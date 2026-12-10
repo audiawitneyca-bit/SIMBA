@@ -284,29 +284,6 @@ if ($logged_in && $cur_role === 'admin') {
                     </div>
                 <?php endif; ?>
             </div>
-
-            <!-- Interactive Tab Detail Persyaratan -->
-            <div class="interactive-tab-box reveal">
-                <div class="tab-buttons">
-                    <button class="tab-btn active" data-tab="tab-prestasi">Syarat Prestasi</button>
-                    <button class="tab-btn" data-tab="tab-afirmasi">Syarat Tidak Mampu</button>
-                    <button class="tab-btn" data-tab="tab-talenta">Syarat Talenta Digital</button>
-                </div>
-                <div class="tab-content-area">
-                    <div class="tab-pane active" id="tab-prestasi">
-                        <h4><i class="ri-file-list-3-line"></i> Dokumen Wajib Beasiswa Prestasi:</h4>
-                        <p>Kartu Tanda Mahasiswa (KTM), Transkrip Nilai terakhir berstempel akademik, maksimal 3 sertifikat kejuaraan 2 tahun terakhir, serta esai rencana kontribusi akademik.</p>
-                    </div>
-                    <div class="tab-pane" id="tab-afirmasi">
-                        <h4><i class="ri-file-list-3-line"></i> Dokumen Wajib Beasiswa Peduli Pendidikan:</h4>
-                        <p>KTM aktif, Kartu Keluarga (KK), Surat Keterangan Tidak Mampu (SKTM) dari kelurahan atau kartu KIP/PKH, slip gaji/surat penghasilan orang tua, dan foto kondisi tempat tinggal.</p>
-                    </div>
-                    <div class="tab-pane" id="tab-talenta">
-                        <h4><i class="ri-file-list-3-line"></i> Dokumen Wajib Beasiswa Talenta Digital & Kepemimpinan:</h4>
-                        <p>KTM aktif, Surat Keterangan Aktif Organisasi/Komunitas, tautan portofolio karya digital atau proyek sosial, serta surat rekomendasi dari dosen pembimbing.</p>
-                    </div>
-                </div>
-            </div>
         </div>
     </section>
 
