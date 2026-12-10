@@ -13,6 +13,13 @@ simba_ensure_verifikasi_schema($conn);
 
 $id_provider = (int) $_SESSION['id_user'];
 
+// Gate Anti-SCAM: Instansi WAJIB sudah melengkapi profil & di-ACC Admin SIMBA sebelum boleh mengelola/mengajukan beasiswa
+$verif_instansi = simba_get_provider_verifikasi_status($conn, $id_provider);
+if (!$verif_instansi['is_verified']) {
+    header("Location: ../pages/dashboard_provider.php?error=" . urlencode($verif_instansi['message']));
+    exit;
+}
+
 // 1. Proses Hapus Program Beasiswa milik Provider (GET ?hapus=<id_beasiswa>)
 if (isset($_GET['hapus'])) {
     $id_beasiswa = (int) $_GET['hapus'];
