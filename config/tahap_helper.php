@@ -293,6 +293,39 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
             KEY id_admin (id_admin)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
+
+    // Auto-seed idempotent akun demo Provider (goindonesia@gmail.com / beasiswa)
+    // agar langsung tersedia di seluruh laptop tim setelah git pull tanpa import SQL manual
+    $demo_email = 'goindonesia@gmail.com';
+    $stmt_demo  = @mysqli_prepare($conn, "SELECT id_user FROM users WHERE email = ? LIMIT 1");
+    if ($stmt_demo) {
+        mysqli_stmt_bind_param($stmt_demo, "s", $demo_email);
+        if (@mysqli_stmt_execute($stmt_demo)) {
+            $res_demo = mysqli_stmt_get_result($stmt_demo);
+            if ($res_demo && mysqli_num_rows($res_demo) === 0) {
+                $demo_nama = 'Tim Beasiswa GoIndonesia';
+                $demo_hash = '$2y$10$cHKvZgGhuwSnSLYKnC.mBOOANCW1MUc5/Owh5X3loLcHjUq6MsvPu';
+                $stmt_ins_u = @mysqli_prepare($conn, "INSERT INTO users (nama_lengkap, email, password, role) VALUES (?, ?, ?, 'provider')");
+                if ($stmt_ins_u) {
+                    mysqli_stmt_bind_param($stmt_ins_u, "sss", $demo_nama, $demo_email, $demo_hash);
+                    if (@mysqli_stmt_execute($stmt_ins_u)) {
+                        $demo_uid  = (int) mysqli_insert_id($conn);
+                        $demo_inst = 'GoIndonesia Foundation';
+                        $demo_jns  = 'Yayasan Pendidikan';
+                        $stmt_ins_p = @mysqli_prepare($conn, "
+                            INSERT INTO provider_profiles (id_user, nama_instansi, jenis_instansi, nama_pic, email_resmi)
+                            VALUES (?, ?, ?, ?, ?)
+                            ON DUPLICATE KEY UPDATE nama_instansi = VALUES(nama_instansi)
+                        ");
+                        if ($stmt_ins_p) {
+                            mysqli_stmt_bind_param($stmt_ins_p, "issss", $demo_uid, $demo_inst, $demo_jns, $demo_nama, $demo_email);
+                            @mysqli_stmt_execute($stmt_ins_p);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
