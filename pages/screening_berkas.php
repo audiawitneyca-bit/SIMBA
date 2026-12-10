@@ -3,51 +3,97 @@ session_start();
 require_once '../config/koneksi.php';
 require_once '../config/tahap_helper.php';
 
-if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
+if (!isset($_SESSION['id_user'])) {
+    header("Location: login.php");
+    exit;
+}
+
+$cur_role = $_SESSION['role'] ?? '';
+if ($cur_role === 'admin') {
+    header("Location: verifikasi_pendaftar.php?error=" . urlencode("Screening & seleksi pelamar dilakukan langsung oleh Provider Beasiswa terkait."));
+    exit;
+}
+if ($cur_role !== 'provider') {
     header("Location: login.php");
     exit;
 }
 
 simba_ensure_verifikasi_schema($conn);
 
+$id_provider    = (int) $_SESSION['id_user'];
 $id_pendaftaran = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 if ($id_pendaftaran <= 0) {
-    header("Location: verifikasi_pendaftar.php?error=" . urlencode("ID pendaftaran tidak valid."));
+    header("Location: seleksi_pendaftar_provider.php?error=" . urlencode("ID pendaftaran tidak valid."));
     exit;
 }
 
-$stmt = mysqli_prepare($conn, "
+// Cek kolom id_provider & tabel beasiswa_tahap secara defensif
+$b_cols = [];
+$res_bc = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa");
+if ($res_bc) {
+    while ($c = mysqli_fetch_assoc($res_bc)) {
+        $b_cols[$c['Field']] = true;
+    }
+}
+$has_id_provider = isset($b_cols['id_provider']);
+
+$sql_data = "
     SELECT p.*,
            u.nama_lengkap, u.email, u.nim, u.universitas AS profil_universitas, u.jenjang, u.jurusan, u.ipk AS profil_ipk, u.semester AS profil_semester, u.no_hp AS profil_no_hp,
-           b.nama_beasiswa, b.penyelenggara, b.jenjang AS beasiswa_jenjang, b.kuota, b.deadline
+           b.nama_beasiswa, b.penyelenggara, b.jenjang AS beasiswa_jenjang, b.kuota, b.deadline"
+    . ($has_id_provider ? ", b.id_provider" : "") . "
     FROM pendaftaran p
     JOIN users u ON p.id_user = u.id_user
     JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
-    WHERE p.id_pendaftaran = ?
-");
-mysqli_stmt_bind_param($stmt, "i", $id_pendaftaran);
+    WHERE p.id_pendaftaran = ?" . ($has_id_provider ? " AND b.id_provider = ?" : "");
+
+$stmt = mysqli_prepare($conn, $sql_data);
+if ($has_id_provider) {
+    mysqli_stmt_bind_param($stmt, "ii", $id_pendaftaran, $id_provider);
+} else {
+    mysqli_stmt_bind_param($stmt, "i", $id_pendaftaran);
+}
 mysqli_stmt_execute($stmt);
 $data = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$data) {
-    header("Location: verifikasi_pendaftar.php?error=" . urlencode("Data pengajuan pendaftar tidak ditemukan."));
+    header("Location: seleksi_pendaftar_provider.php?error=" . urlencode("Data pengajuan pendaftar tidak ditemukan atau bukan milik program Anda."));
     exit;
 }
 
-// Cari ID pengajuan sebelum & sesudah untuk navigasi cepat antar pelamar
+// Cari ID pengajuan sebelum & sesudah milik provider ini
 $prev_id = null;
 $next_id = null;
-$q_prev = mysqli_prepare($conn, "SELECT id_pendaftaran FROM pendaftaran WHERE id_pendaftaran > ? ORDER BY id_pendaftaran ASC LIMIT 1");
-mysqli_stmt_bind_param($q_prev, "i", $id_pendaftaran);
-mysqli_stmt_execute($q_prev);
-$row_prev = mysqli_fetch_assoc(mysqli_stmt_get_result($q_prev));
-if ($row_prev) $prev_id = (int) $row_prev['id_pendaftaran'];
+if ($has_id_provider) {
+    $q_prev = mysqli_prepare($conn, "SELECT p.id_pendaftaran FROM pendaftaran p JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa WHERE b.id_provider = ? AND p.id_pendaftaran > ? ORDER BY p.id_pendaftaran ASC LIMIT 1");
+    mysqli_stmt_bind_param($q_prev, "ii", $id_provider, $id_pendaftaran);
+    mysqli_stmt_execute($q_prev);
+    $row_prev = mysqli_fetch_assoc(mysqli_stmt_get_result($q_prev));
+    if ($row_prev) $prev_id = (int) $row_prev['id_pendaftaran'];
 
-$q_next = mysqli_prepare($conn, "SELECT id_pendaftaran FROM pendaftaran WHERE id_pendaftaran < ? ORDER BY id_pendaftaran DESC LIMIT 1");
-mysqli_stmt_bind_param($q_next, "i", $id_pendaftaran);
-mysqli_stmt_execute($q_next);
-$row_next = mysqli_fetch_assoc(mysqli_stmt_get_result($q_next));
-if ($row_next) $next_id = (int) $row_next['id_pendaftaran'];
+    $q_next = mysqli_prepare($conn, "SELECT p.id_pendaftaran FROM pendaftaran p JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa WHERE b.id_provider = ? AND p.id_pendaftaran < ? ORDER BY p.id_pendaftaran DESC LIMIT 1");
+    mysqli_stmt_bind_param($q_next, "ii", $id_provider, $id_pendaftaran);
+    mysqli_stmt_execute($q_next);
+    $row_next = mysqli_fetch_assoc(mysqli_stmt_get_result($q_next));
+    if ($row_next) $next_id = (int) $row_next['id_pendaftaran'];
+}
+
+// Muat custom tahapan milik program beasiswa ini (fallback ke 5 tahap default SIMBA)
+$custom_stages = [];
+$res_tt = @mysqli_query($conn, "SHOW TABLES LIKE 'beasiswa_tahap'");
+if ($res_tt && mysqli_num_rows($res_tt) > 0) {
+    $qt = @mysqli_prepare($conn, "SELECT * FROM beasiswa_tahap WHERE id_beasiswa = ? ORDER BY urutan ASC, id_tahap ASC");
+    if ($qt) {
+        $bid_cur = (int) $data['id_beasiswa'];
+        mysqli_stmt_bind_param($qt, "i", $bid_cur);
+        if (@mysqli_stmt_execute($qt)) {
+            $rt = mysqli_stmt_get_result($qt);
+            while ($rt && ($tr = mysqli_fetch_assoc($rt))) {
+                $custom_stages[] = $tr;
+            }
+        }
+    }
+}
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
@@ -59,12 +105,47 @@ if (function_exists('simba_get_log_verifikasi')) {
     $audit_logs = simba_get_log_verifikasi($conn, $id_pendaftaran);
 }
 
-$tahap_list    = simba_get_tahap_list();
-$cur_status    = strtolower(trim($data['status'] ?? 'menunggu'));
-$cur_tahap     = simba_normalize_tahap($data['tahap_verifikasi'] ?? null, $cur_status);
-$cur_order     = simba_get_tahap_order($cur_tahap);
-$cur_label     = simba_get_tahap_label($cur_tahap);
-$next_tahap    = simba_get_next_tahap($cur_tahap);
+// Bangun daftar tahapan dinamis: gunakan custom tahapan provider jika tersedia
+$has_custom_stages = count($custom_stages) > 0;
+if ($has_custom_stages) {
+    $tahap_list = [];
+    foreach ($custom_stages as $idx => $cs) {
+        $key = 'tahap_' . (int) $cs['id_tahap'];
+        $tahap_list[$key] = [
+            'order'      => $idx + 1,
+            'label'      => $cs['nama_tahap'],
+            'short'      => $cs['nama_tahap'],
+            'icon'       => ($idx === count($custom_stages) - 1) ? 'ri-megaphone-line' : 'ri-flag-2-line',
+            'admin_desc' => !empty($cs['deskripsi_tahap']) ? $cs['deskripsi_tahap'] : (!empty($cs['jadwal']) ? 'Jadwal: ' . $cs['jadwal'] : 'Tahap seleksi program provider.'),
+        ];
+    }
+    $raw_t     = trim((string) ($data['tahap_verifikasi'] ?? ''));
+    $keys_list = array_keys($tahap_list);
+    $cur_status = strtolower(trim($data['status'] ?? 'menunggu'));
+    if ($cur_status === 'diterima' || $cur_status === 'ditolak') {
+        $cur_tahap = end($keys_list);
+    } elseif (isset($tahap_list[$raw_t])) {
+        $cur_tahap = $raw_t;
+    } elseif (isset($tahap_list['tahap_' . $raw_t])) {
+        $cur_tahap = 'tahap_' . $raw_t;
+    } else {
+        $cur_tahap = $keys_list[0];
+    }
+    $cur_order  = $tahap_list[$cur_tahap]['order'];
+    $cur_label  = $tahap_list[$cur_tahap]['label'];
+    $cur_idx    = array_search($cur_tahap, $keys_list, true);
+    $next_tahap = ($cur_idx !== false && isset($keys_list[$cur_idx + 1])) ? $keys_list[$cur_idx + 1] : null;
+    $total_steps = max(2, count($tahap_list));
+    $progress_pct = (($cur_order - 1) / ($total_steps - 1)) * 80;
+} else {
+    $tahap_list    = simba_get_tahap_list();
+    $cur_status    = strtolower(trim($data['status'] ?? 'menunggu'));
+    $cur_tahap     = simba_normalize_tahap($data['tahap_verifikasi'] ?? null, $cur_status);
+    $cur_order     = simba_get_tahap_order($cur_tahap);
+    $cur_label     = simba_get_tahap_label($cur_tahap);
+    $next_tahap    = simba_get_next_tahap($cur_tahap);
+    $progress_pct  = (($cur_order - 1) / 4) * 80;
+}
 $status_ktm    = strtolower(trim($data['status_ktm'] ?? 'menunggu'));
 $status_trans  = strtolower(trim($data['status_transkrip'] ?? 'menunggu'));
 $ktm_meta      = simba_doc_status_meta($status_ktm);
@@ -91,7 +172,6 @@ if ($cur_status === 'diterima') {
     $line_modifier  = 'line-revisi';
     $pill_text      = 'Perlu Revisi • ' . $cur_label;
 }
-$progress_pct = (($cur_order - 1) / 4) * 80;
 
 // Helper kecil untuk cek ekstensi file dokumen
 function simba_doc_type(?string $path): string {
@@ -117,7 +197,7 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Screening Berkas & Tahapan — SIMBA Admin</title>
+    <title>Screening Berkas &amp; Seleksi Pelamar — SIMBA Provider</title>
     <link rel="icon" type="image/png" href="../assets/img/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -141,18 +221,26 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
         </div>
 
         <nav class="sidebar-menu">
-            <span class="menu-label sidebar-text">PANEL ADMIN</span>
-            <a href="dashboard_admin.php" class="menu-item" title="Ringkasan Admin">
+            <span class="menu-label sidebar-text">PORTAL PROVIDER</span>
+            <a href="dashboard_provider.php" class="menu-item" title="Ringkasan Provider">
                 <i class="ri-pie-chart-2-line"></i>
                 <span class="sidebar-text">Ringkasan</span>
             </a>
-            <a href="kelola_beasiswa.php" class="menu-item" title="Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Kelola Beasiswa</span>
+            <a href="profil_provider.php" class="menu-item" title="Profil & Legalitas Instansi">
+                <i class="ri-shield-check-line"></i>
+                <span class="sidebar-text">Profil &amp; Legalitas</span>
             </a>
-            <a href="verifikasi_pendaftar.php" class="menu-item active" title="Verifikasi Pendaftar">
-                <i class="ri-user-follow-line"></i>
-                <span class="sidebar-text">Verifikasi Pendaftar</span>
+            <a href="kelola_beasiswa_provider.php" class="menu-item" title="Program Beasiswa">
+                <i class="ri-award-line"></i>
+                <span class="sidebar-text">Program Beasiswa</span>
+            </a>
+            <a href="seleksi_pendaftar_provider.php" class="menu-item active" title="Seleksi Pendaftar">
+                <i class="ri-user-search-line"></i>
+                <span class="sidebar-text">Seleksi Pendaftar</span>
+            </a>
+            <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima">
+                <i class="ri-printer-line"></i>
+                <span class="sidebar-text">Rekap Penerima</span>
             </a>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
@@ -191,8 +279,8 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                         Berikutnya <i class="ri-arrow-right-s-line"></i>
                     </a>
                 <?php endif; ?>
-                <a href="verifikasi_pendaftar.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.84rem;">
-                    <i class="ri-arrow-left-line"></i> Daftar Verifikasi
+                <a href="seleksi_pendaftar_provider.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.84rem;">
+                    <i class="ri-arrow-left-line"></i> Daftar Pelamar
                 </a>
             </div>
         </header>
@@ -254,8 +342,8 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                 </div>
             </section>
 
-            <!-- ================= WORKSPACE SCREENING 2 KOLOM ================= -->
-            <form action="../admin/proses_verifikasi.php" method="POST" id="screeningForm">
+            <!-- ================= WORKSPACE SCREENING 2 KOLOM (PROVIDER) ================= -->
+            <form action="../provider/proses_seleksi_provider.php" method="POST" id="screeningForm">
                 <input type="hidden" name="id_pendaftaran" value="<?= (int) $data['id_pendaftaran'] ?>">
                 <input type="hidden" name="from_screening" value="1">
 
@@ -496,11 +584,11 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                                 <label>Pilih Tahap Verifikasi Saat Ini</label>
                                 <div class="stage-selector-list" id="stageSelectorList">
                                     <?php foreach ($tahap_list as $key => $t):
-                                        if ($key === 'pendaftaran') continue; // Tahap 1 otomatis selesai saat mendaftar
+                                        if (!$has_custom_stages && $key === 'pendaftaran') continue;
                                         $checked = ($cur_tahap === $key);
                                     ?>
                                         <label class="stage-option-card <?= $checked ? 'selected' : '' ?>">
-                                            <input type="radio" name="tahap_verifikasi" value="<?= $key ?>" <?= $checked ? 'checked' : '' ?>>
+                                            <input type="radio" name="tahap_verifikasi" value="<?= htmlspecialchars($key) ?>" <?= $checked ? 'checked' : '' ?>>
                                             <div>
                                                 <strong>Tahap <?= $t['order'] ?>: <?= htmlspecialchars($t['label']) ?></strong>
                                                 <small><?= htmlspecialchars($t['admin_desc']) ?></small>
@@ -539,7 +627,7 @@ $pend_type      = $pend_exists ? simba_doc_type($pendukung_path) : 'none';
                                     <button type="button" class="btn btn-cyan w-100" id="advanceStageBtn"
                                             data-next="<?= htmlspecialchars($next_tahap) ?>">
                                         <i class="ri-arrow-right-circle-line"></i>
-                                        Loloskan ke <?= htmlspecialchars(simba_get_tahap_label($next_tahap)) ?>
+                                        Loloskan ke <?= htmlspecialchars($tahap_list[$next_tahap]['label'] ?? simba_get_tahap_label($next_tahap)) ?>
                                     </button>
                                 <?php endif; ?>
                             </div>

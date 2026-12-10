@@ -3,14 +3,42 @@ session_start();
 require_once '../config/koneksi.php';
 require_once '../config/tahap_helper.php';
 
-if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
+$cur_role = $_SESSION['role'] ?? '';
+if (!isset($_SESSION['id_user']) || !in_array($cur_role, ['admin', 'provider'], true)) {
     header("Location: login.php");
     exit;
 }
 
+$id_actor        = (int) $_SESSION['id_user'];
+$is_provider     = ($cur_role === 'provider');
 $filter_beasiswa = isset($_GET['id_beasiswa']) ? (int) $_GET['id_beasiswa'] : 0;
-$opsi_beasiswa   = simba_get_all_beasiswa_options($conn);
-$rekap_rows      = simba_get_rekap_penerima($conn, $filter_beasiswa);
+
+// Cek kolom id_provider secara defensif
+$has_id_provider = false;
+$res_bc = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa LIKE 'id_provider'");
+if ($res_bc && mysqli_num_rows($res_bc) > 0) {
+    $has_id_provider = true;
+}
+
+if ($is_provider && $has_id_provider) {
+    $opsi_beasiswa = [];
+    $q_opt = @mysqli_prepare($conn, "SELECT id_beasiswa, nama_beasiswa, penyelenggara FROM beasiswa WHERE id_provider = ? ORDER BY nama_beasiswa ASC");
+    if ($q_opt) {
+        mysqli_stmt_bind_param($q_opt, "i", $id_actor);
+        if (@mysqli_stmt_execute($q_opt)) {
+            $ro = mysqli_stmt_get_result($q_opt);
+            while ($ro && ($bo = mysqli_fetch_assoc($ro))) {
+                $opsi_beasiswa[] = $bo;
+            }
+        }
+    }
+    $owned_ids = array_map(fn($x) => (int) $x['id_beasiswa'], $opsi_beasiswa);
+    $all_rekap = simba_get_rekap_penerima($conn, $filter_beasiswa);
+    $rekap_rows = array_values(array_filter($all_rekap, fn($r) => in_array((int) ($r['id_beasiswa'] ?? 0), $owned_ids, true)));
+} else {
+    $opsi_beasiswa = simba_get_all_beasiswa_options($conn);
+    $rekap_rows    = simba_get_rekap_penerima($conn, $filter_beasiswa);
+}
 
 $nama_program_filter = 'Semua Program Beasiswa';
 $nama_penyelenggara  = 'Berbagai Instansi Mitra Penyelenggara';
@@ -44,8 +72,8 @@ $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 <body class="print-page-body">
 
     <div class="print-toolbar print-toolbar-wide no-print">
-        <a href="verifikasi_pendaftar.php" class="btn btn-outline-purple">
-            <i class="ri-arrow-left-line"></i> Kembali ke Verifikasi
+        <a href="<?= $is_provider ? 'seleksi_pendaftar_provider.php' : 'verifikasi_pendaftar.php' ?>" class="btn btn-outline-purple">
+            <i class="ri-arrow-left-line"></i> <?= $is_provider ? 'Kembali ke Seleksi Pelamar' : 'Kembali ke Pantau Pendaftar' ?>
         </a>
 
         <form method="GET" action="cetak_rekap.php" class="print-filter-form">

@@ -56,21 +56,26 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
         </div>
 
         <nav class="sidebar-menu">
-            <span class="menu-label sidebar-text">PANEL ADMIN</span>
+            <span class="menu-label sidebar-text">ADMIN SIMBA</span>
             <a href="dashboard_admin.php" class="menu-item" title="Ringkasan Admin">
                 <i class="ri-pie-chart-2-line"></i>
                 <span class="sidebar-text">Ringkasan</span>
             </a>
-            <a href="kelola_beasiswa.php" class="menu-item active" title="Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Kelola Beasiswa</span>
+            <a href="review_beasiswa_admin.php" class="menu-item" title="Review Beasiswa Provider">
+                <i class="ri-shield-check-line"></i>
+                <span class="sidebar-text">Review Beasiswa</span>
             </a>
-            <a href="verifikasi_pendaftar.php" class="menu-item" title="Verifikasi Pendaftar">
-                <i class="ri-user-follow-line"></i>
-                <span class="sidebar-text">Verifikasi Pendaftar</span>
-                <?php if ($jml_notif_baru > 0): ?>
-                    <span class="notif-badge"><?= $jml_notif_baru ?></span>
-                <?php endif; ?>
+            <a href="kelola_beasiswa.php" class="menu-item active" title="Direktori Beasiswa">
+                <i class="ri-award-line"></i>
+                <span class="sidebar-text">Direktori Beasiswa</span>
+            </a>
+            <a href="verifikasi_pendaftar.php" class="menu-item" title="Pantau Pendaftar (Read-Only)">
+                <i class="ri-eye-line"></i>
+                <span class="sidebar-text">Pantau Pendaftar</span>
+            </a>
+            <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima Beasiswa">
+                <i class="ri-file-chart-line"></i>
+                <span class="sidebar-text">Rekap Penerima</span>
             </a>
 
             <span class="menu-label sidebar-text mt-section">LAINNYA</span>
@@ -94,11 +99,14 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
             <div class="topbar-left">
                 <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="ri-menu-2-line"></i></button>
                 <div>
-                    <h1>Kelola Data Beasiswa</h1>
-                    <p>Tambahkan program beasiswa baru, edit kriteria jenjang/jurusan, atur kuota, atau pilih program unggulan.</p>
+                    <h1>Direktori &amp; Kurasi Program Beasiswa</h1>
+                    <p>Pantau seluruh program beasiswa yang diajukan Provider, tetapkan program unggulan, atau review pengajuan baru di antrean Admin.</p>
                 </div>
             </div>
-            <div class="topbar-right">
+            <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="review_beasiswa_admin.php" class="btn btn-orange" style="padding: 9px 16px; font-size: 0.85rem;">
+                    <i class="ri-shield-check-line"></i> Review Pengajuan Provider
+                </a>
                 <a href="dashboard_admin.php" class="btn btn-outline-purple" style="padding: 9px 18px; font-size: 0.85rem;">
                     <i class="ri-arrow-left-line"></i> Kembali
                 </a>
@@ -118,6 +126,11 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
                     <span><?= htmlspecialchars($_GET['error']) ?></span>
                 </div>
             <?php endif; ?>
+
+            <div class="dash-alert alert-info" data-persist="true">
+                <i class="ri-information-fill"></i>
+                <span><strong>Info Alur 3 Aktor:</strong> Program beasiswa utama diajukan langsung oleh <strong>Provider Instansi</strong> dan masuk ke halaman <a href="review_beasiswa_admin.php" style="font-weight:800; text-decoration:underline;">Review Beasiswa Provider</a> untuk disetujui atau ditolak Admin SIMBA.</span>
+            </div>
 
             <!-- Form Tambah Program Beasiswa Baru (Full Width) -->
             <section class="dash-section">

@@ -4,9 +4,20 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once 'config/koneksi.php';
 
+// Deteksi defensif kolom status_review & tabel beasiswa_tahap
+$has_status_review = false;
+$res_sr = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa LIKE 'status_review'");
+if ($res_sr && mysqli_num_rows($res_sr) > 0) {
+    $has_status_review = true;
+}
+
+$where_public = $has_status_review
+    ? "WHERE LOWER(COALESCE(status_review, 'disetujui')) = 'disetujui' AND (LOWER(COALESCE(status, 'Aktif')) = 'aktif')"
+    : "WHERE (LOWER(COALESCE(status, 'Aktif')) = 'aktif')";
+
 $daftar_beasiswa = [];
 try {
-    $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa ASC");
+    $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa $where_public ORDER BY is_unggulan DESC, id_beasiswa ASC");
     if (!$query_beasiswa) {
         $query_beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa ASC");
     }
@@ -20,8 +31,25 @@ if ($query_beasiswa) {
     }
 }
 
+// Hitung jumlah custom tahapan per beasiswa secara defensif
+$tahap_count_map = [];
+$res_tt = @mysqli_query($conn, "SHOW TABLES LIKE 'beasiswa_tahap'");
+if ($res_tt && mysqli_num_rows($res_tt) > 0) {
+    $q_tc = @mysqli_query($conn, "SELECT id_beasiswa, COUNT(*) AS jml FROM beasiswa_tahap GROUP BY id_beasiswa");
+    while ($q_tc && ($tc = mysqli_fetch_assoc($q_tc))) {
+        $tahap_count_map[(int) $tc['id_beasiswa']] = (int) $tc['jml'];
+    }
+}
+
 $logged_in = isset($_SESSION['id_user']);
-$dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dashboard_admin.php' : 'pages/dashboard_pendaftar.php';
+$cur_role  = $_SESSION['role'] ?? 'pendaftar';
+if ($logged_in && $cur_role === 'admin') {
+    $dash_url = 'pages/dashboard_admin.php';
+} elseif ($logged_in && $cur_role === 'provider') {
+    $dash_url = 'pages/dashboard_provider.php';
+} else {
+    $dash_url = 'pages/dashboard_pendaftar.php';
+}
 ?>
 
 <!DOCTYPE html>
@@ -110,8 +138,8 @@ $dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dash
                     <a href="pages/register.php" class="btn btn-orange btn-lg">
                         Mulai Daftar <i class="ri-arrow-right-up-line"></i>
                     </a>
-                    <a href="#jenis-beasiswa" class="btn btn-outline-purple btn-lg">
-                        <i class="ri-compass-3-line"></i> Jelajahi Program
+                    <a href="pages/register.php?role=provider" class="btn btn-outline-purple btn-lg">
+                        <i class="ri-building-2-line"></i> Daftar sebagai Provider
                     </a>
                 </div>
             </div>
@@ -205,6 +233,10 @@ $dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dash
                             <ul class="card-criteria">
                                 <li><i class="ri-building-2-fill"></i> <?= htmlspecialchars($b['penyelenggara'] ?? 'SIMBA Foundation') ?></li>
                                 <li><i class="ri-graduation-cap-fill"></i> <?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?> • <?= htmlspecialchars($b['jurusan'] ?? 'Semua Jurusan') ?></li>
+                                <?php $jml_t = $tahap_count_map[(int) $b['id_beasiswa']] ?? 0; ?>
+                                <?php if ($jml_t > 0): ?>
+                                    <li><i class="ri-flow-chart"></i> <?= $jml_t ?> Rangkaian Tahap Seleksi</li>
+                                <?php endif; ?>
                                 <li><i class="ri-calendar-event-fill"></i> Batas Daftar: <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : 'Segera Dibuka' ?></li>
                             </ul>
                             <?php
@@ -360,10 +392,13 @@ $dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dash
             <!-- Banner CTA Bawah -->
             <div class="cta-box reveal">
                 <div class="cta-text">
-                    <h3>Siap Menjadi Awardee SIMBA Berikutnya?</h3>
-                    <p>Buat akun sekarang dan lengkapi profil akademikmu sebelum pendaftaran ditutup.</p>
+                    <h3>Siap Bergabung di Ekosistem Beasiswa SIMBA?</h3>
+                    <p>Mahasiswa bisa melamar program terverifikasi anti-SCAM, atau instansi Anda dapat mendaftar sebagai Provider Beasiswa resmi.</p>
                 </div>
-                <a href="pages/register.php" class="btn btn-orange btn-lg">Buat Akun Gratis <i class="ri-arrow-right-line"></i></a>
+                <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <a href="pages/register.php" class="btn btn-orange btn-lg">Daftar Mahasiswa <i class="ri-arrow-right-line"></i></a>
+                    <a href="pages/register.php?role=provider" class="btn btn-ghost btn-lg" style="border:2px solid rgba(255,255,255,0.45); color:#fff;">Daftar Provider Instansi</a>
+                </div>
             </div>
         </div>
     </section>
@@ -400,10 +435,10 @@ $dash_url  = ($logged_in && ($_SESSION['role'] ?? '') === 'admin') ? 'pages/dash
             <div class="footer-links">
                 <h4>Akses Cepat</h4>
                 <ul>
-                    <li><a href="pages/login.php">Login Pendaftar</a></li>
-                    <li><a href="pages/register.php">Registrasi Akun Baru</a></li>
-                    <li><a href="pages/login.php">Portal Admin Verifikator</a></li>
-                    <li><a href="#">Panduan Pendaftaran</a></li>
+                    <li><a href="pages/login.php">Login (3 Aktor SIMBA)</a></li>
+                    <li><a href="pages/register.php">Registrasi Mahasiswa</a></li>
+                    <li><a href="pages/register.php?role=provider">Daftar Provider Beasiswa</a></li>
+                    <li><a href="pages/login.php">Portal Admin SIMBA</a></li>
                 </ul>
             </div>
 

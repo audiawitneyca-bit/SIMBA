@@ -82,9 +82,58 @@ $audit_logs        = [];
 
 if ($active_app) {
     $active_status = strtolower(trim($active_app['status'] ?? 'menunggu'));
-    $active_tahap  = simba_normalize_tahap($active_app['tahap_verifikasi'] ?? null, $active_status);
-    $active_order  = simba_get_tahap_order($active_tahap);
-    $tahap_label   = simba_get_tahap_label($active_tahap);
+
+    // Cek apakah program beasiswa ini memiliki Custom Tahapan dari Provider
+    $custom_stages = [];
+    $res_tt = @mysqli_query($conn, "SHOW TABLES LIKE 'beasiswa_tahap'");
+    if ($res_tt && mysqli_num_rows($res_tt) > 0) {
+        $qt = @mysqli_prepare($conn, "SELECT * FROM beasiswa_tahap WHERE id_beasiswa = ? ORDER BY urutan ASC, id_tahap ASC");
+        if ($qt) {
+            $bid_act = (int) $active_app['id_beasiswa'];
+            mysqli_stmt_bind_param($qt, "i", $bid_act);
+            if (@mysqli_stmt_execute($qt)) {
+                $rt = mysqli_stmt_get_result($qt);
+                while ($rt && ($tr = mysqli_fetch_assoc($rt))) {
+                    $custom_stages[] = $tr;
+                }
+            }
+        }
+    }
+
+    if (count($custom_stages) > 0) {
+        $tahap_list = [];
+        foreach ($custom_stages as $idx => $cs) {
+            $k = 'tahap_' . (int) $cs['id_tahap'];
+            $tahap_list[$k] = [
+                'order'     => $idx + 1,
+                'label'     => $cs['nama_tahap'],
+                'short'     => $cs['nama_tahap'],
+                'icon'      => ($idx === count($custom_stages) - 1) ? 'ri-megaphone-line' : 'ri-flag-2-line',
+                'user_info' => !empty($cs['deskripsi_tahap']) ? $cs['deskripsi_tahap'] : 'Pengajuanmu saat ini berada pada tahap ' . $cs['nama_tahap'] . ' oleh tim seleksi provider.',
+                'jadwal'    => $cs['jadwal'] ?? '',
+            ];
+        }
+        $keys_list = array_keys($tahap_list);
+        $raw_t     = trim((string) ($active_app['tahap_verifikasi'] ?? ''));
+        if ($active_status === 'diterima' || $active_status === 'ditolak') {
+            $active_tahap = end($keys_list);
+        } elseif (isset($tahap_list[$raw_t])) {
+            $active_tahap = $raw_t;
+        } elseif (isset($tahap_list['tahap_' . $raw_t])) {
+            $active_tahap = 'tahap_' . $raw_t;
+        } else {
+            $active_tahap = $keys_list[0];
+        }
+        $active_order = $tahap_list[$active_tahap]['order'];
+        $tahap_label  = $tahap_list[$active_tahap]['label'];
+        $total_steps  = max(2, count($tahap_list));
+        $progress_pct = (($active_order - 1) / ($total_steps - 1)) * 80;
+    } else {
+        $active_tahap = simba_normalize_tahap($active_app['tahap_verifikasi'] ?? null, $active_status);
+        $active_order = simba_get_tahap_order($active_tahap);
+        $tahap_label  = simba_get_tahap_label($active_tahap);
+        $progress_pct = (($active_order - 1) / 4) * 80;
+    }
 
     if ($active_status === 'diterima') {
         $state_modifier = 'state-approved';
@@ -108,9 +157,11 @@ if ($active_app) {
         $pill_text = 'Tahap: ' . $tahap_label;
     }
 
-    // Garis progres dimulai dari 10% sampai 90% (rentang 80% untuk 4 interval)
-    $progress_pct = (($active_order - 1) / 4) * 80;
-    $info_proses_text = simba_get_info_proses($active_tahap, $active_status, $active_app['catatan_admin'] ?? null);
+    if (count($custom_stages) > 0 && !in_array($active_status, ['diterima', 'ditolak', 'revisi'], true)) {
+        $info_proses_text = $tahap_list[$active_tahap]['user_info'];
+    } else {
+        $info_proses_text = simba_get_info_proses($active_tahap, $active_status, $active_app['catatan_admin'] ?? null);
+    }
     $ktm_meta       = simba_doc_status_meta($active_app['status_ktm'] ?? 'menunggu');
     $transkrip_meta = simba_doc_status_meta($active_app['status_transkrip'] ?? 'menunggu');
 

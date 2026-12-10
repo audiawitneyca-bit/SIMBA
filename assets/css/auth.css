@@ -330,3 +330,145 @@
         display: none;
     }
 }
+
+/* ================= 3-AKTOR ROLE SWITCHER & PROVIDER REGISTER ================= */
+.is-hidden {
+    display: none !important;
+}
+
+.auth-actor-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.auth-actor-pills span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--white);
+}
+
+.auth-actor-pills span i {
+    color: #ffb380;
+}
+
+.role-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.role-tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid #e2d9ec;
+    background: #fcfbfe;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.22s ease;
+}
+
+.role-tab i {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--purple-soft);
+    color: var(--purple);
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+    transition: all 0.22s ease;
+}
+
+.role-tab strong {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: var(--purple-dark);
+    line-height: 1.2;
+}
+
+.role-tab small {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.role-tab:hover {
+    border-color: var(--purple);
+    background: #faf5ff;
+}
+
+.role-tab.active {
+    border-color: var(--orange);
+    background: #fff7f2;
+    box-shadow: 0 6px 16px rgba(255, 117, 24, 0.14);
+}
+
+.role-tab.active i {
+    background: var(--orange);
+    color: var(--white);
+}
+
+.auth-info-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #faf5ff;
+    border: 1px solid #e2d3f5;
+    border-left: 4px solid var(--purple);
+    font-size: 0.8rem;
+    color: var(--purple-dark);
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+.auth-info-note i {
+    color: var(--orange);
+    font-size: 1.1rem;
+    margin-top: 1px;
+    flex-shrink: 0;
+}
+
+.input-wrapper select {
+    width: 100%;
+    padding: 13px 16px 13px 44px;
+    border-radius: 14px;
+    border: 1.5px solid #e2d9ec;
+    font-family: inherit;
+    font-size: 0.94rem;
+    color: var(--text-dark);
+    background: #fcfbfe;
+    cursor: pointer;
+    transition: all 0.25s;
+}
+
+.input-wrapper select:focus {
+    outline: none;
+    border-color: var(--orange);
+    background: var(--white);
+    box-shadow: 0 0 0 4px rgba(255, 117, 24, 0.12);
+}
+
+@media (max-width: 480px) {
+    .role-switcher {
+        grid-template-columns: 1fr;
+    }
+}

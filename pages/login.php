@@ -1,14 +1,19 @@
 <?php
 session_start();
-// Jika sudah login, langsung arahkan ke dasbor masing-masing
+// Jika sudah login, langsung arahkan ke dasbor masing-masing dari 3 aktor SIMBA
 if (isset($_SESSION['id_user'])) {
-    if ($_SESSION['role'] === 'admin') {
+    $role = $_SESSION['role'] ?? 'pendaftar';
+    if ($role === 'admin') {
         header("Location: dashboard_admin.php");
+    } elseif ($role === 'provider') {
+        header("Location: dashboard_provider.php");
     } else {
         header("Location: dashboard_pendaftar.php");
     }
     exit;
 }
+$css_style_v = @filemtime('../assets/css/style.css') ?: time();
+$css_auth_v  = @filemtime('../assets/css/auth.css') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -21,8 +26,8 @@ if (isset($_SESSION['id_user'])) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/auth.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=<?= $css_style_v ?>">
+    <link rel="stylesheet" href="../assets/css/auth.css?v=<?= $css_auth_v ?>">
 </head>
 <body class="auth-body">
 
@@ -38,16 +43,22 @@ if (isset($_SESSION['id_user'])) {
             </a>
 
             <div class="auth-visual-content">
-                <span class="pill-tag-dark">PORTAL BEASISWA TERPADU</span>
-                <h2>Selamat Datang Kembali, Pejuang Beasiswa!</h2>
-                <p>Masuk ke akunmu untuk memantau status verifikasi berkas, melamar program baru, dan melihat pengumuman seleksi secara real-time.</p>
+                <span class="pill-tag-dark">EKOSISTEM 3 AKTOR SIMBA</span>
+                <h2>Satu Pintu Masuk untuk Mahasiswa, Provider &amp; Admin.</h2>
+                <p>Masuk sesuai akunmu — mahasiswa melamar &amp; memantau progres, provider mengelola program &amp; menyeleksi pelamar, dan Admin SIMBA menjaga keamanan setiap program.</p>
+
+                <div class="auth-actor-pills">
+                    <span><i class="ri-graduation-cap-fill"></i> Mahasiswa</span>
+                    <span><i class="ri-building-2-fill"></i> Provider Beasiswa</span>
+                    <span><i class="ri-shield-star-fill"></i> Admin SIMBA</span>
+                </div>
 
                 <div class="auth-quote-card">
                     <div class="quote-stars">
                         <i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i>
                     </div>
-                    <p>"Proses upload berkas sampai pengumuman di SIMBA super cepat dan transparan. Sangat membantu mahasiswa!"</p>
-                    <span>— Awardee SIMBA Batch 2025</span>
+                    <p>"Program beasiswa di SIMBA telah melalui verifikasi legalitas instansi oleh Admin, dan seleksi dilakukan langsung oleh provider terkait secara transparan!"</p>
+                    <span>— Ekosistem Terverifikasi SIMBA</span>
                 </div>
             </div>
         </div>
@@ -59,7 +70,7 @@ if (isset($_SESSION['id_user'])) {
 
                 <div class="auth-header">
                     <h1>Masuk ke Akun</h1>
-                    <p>Silakan masukkan email dan kata sandi yang terdaftar.</p>
+                    <p>Gunakan akun Mahasiswa, Provider Beasiswa, atau Admin SIMBA yang terdaftar.</p>
                 </div>
 
                 <!-- Notifikasi Error / Sukses dari Backend Witney -->
@@ -114,7 +125,9 @@ if (isset($_SESSION['id_user'])) {
                 </form>
 
                 <p class="auth-switch">
-                    Belum punya akun SIMBA? <a href="register.php">Daftar Gratis di Sini</a>
+                    Belum punya akun SIMBA?
+                    <a href="register.php">Daftar Mahasiswa</a> &bull;
+                    <a href="register.php?role=provider">Daftar Provider Instansi</a>
                 </p>
             </div>
         </div>
