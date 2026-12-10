@@ -51,10 +51,24 @@ function simba_get_tahap_list(): array {
 }
 
 /**
- * Pastikan kolom tahapan verifikasi & screening dokumen tersedia di tabel pendaftaran.
+ * Simpan referensi koneksi DB terbaru untuk lookup label custom tahapan (tahap_<id>).
+ */
+function simba_db_conn_store(?mysqli $conn = null): ?mysqli {
+    static $stored = null;
+    if ($conn !== null) {
+        $stored = $conn;
+    }
+    return $stored;
+}
+
+/**
+ * Pastikan kolom tahapan verifikasi, ekosistem 3 aktor (provider_profiles, beasiswa_tahap,
+ * kolom review & provider), serta tabel audit log_verifikasi tersedia.
  * Aman dijalankan berulang (idempotent) agar kompatibel di semua perangkat tim.
  */
 function simba_ensure_verifikasi_schema(mysqli $conn): void {
+    simba_db_conn_store($conn);
+
     static $checked = false;
     if ($checked) {
         return;
@@ -106,12 +120,19 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
         @mysqli_query($conn, "ALTER TABLE pendaftaran ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER tanggal_daftar");
     }
 
-    // Pastikan kolom opsional profil mahasiswa (universitas, semester, no_hp, dll.) tersedia di tabel users
+    // Pastikan kolom opsional profil mahasiswa & role 3 aktor tersedia di tabel users
     $res_users = @mysqli_query($conn, "SHOW COLUMNS FROM users");
     if ($res_users) {
         $u_cols = [];
+        $role_type = '';
         while ($urow = mysqli_fetch_assoc($res_users)) {
             $u_cols[$urow['Field']] = true;
+            if ($urow['Field'] === 'role') {
+                $role_type = strtolower((string) ($urow['Type'] ?? ''));
+            }
+        }
+        if ($role_type !== '' && strpos($role_type, "'provider'") === false) {
+            @mysqli_query($conn, "ALTER TABLE users MODIFY COLUMN role ENUM('pendaftar','provider','admin') DEFAULT 'pendaftar'");
         }
         if (!isset($u_cols['google_id'])) {
             @mysqli_query($conn, "ALTER TABLE users ADD COLUMN google_id VARCHAR(100) DEFAULT NULL AFTER password");
@@ -164,7 +185,60 @@ function simba_ensure_verifikasi_schema(mysqli $conn): void {
         if (!isset($b_cols['is_unggulan'])) {
             @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN is_unggulan TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
         }
+        if (!isset($b_cols['id_provider'])) {
+            @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN id_provider INT DEFAULT NULL AFTER id_beasiswa");
+        }
+        if (!isset($b_cols['benefit'])) {
+            @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN benefit VARCHAR(255) DEFAULT NULL AFTER penyelenggara");
+        }
+        if (!isset($b_cols['persyaratan'])) {
+            @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN persyaratan TEXT DEFAULT NULL AFTER deskripsi");
+        }
+        if (!isset($b_cols['status_review'])) {
+            @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN status_review VARCHAR(30) NOT NULL DEFAULT 'disetujui' AFTER status");
+        }
+        if (!isset($b_cols['catatan_review'])) {
+            @mysqli_query($conn, "ALTER TABLE beasiswa ADD COLUMN catatan_review TEXT DEFAULT NULL AFTER status_review");
+        }
     }
+
+    // Pastikan tabel profil & legalitas Provider Beasiswa (anti-SCAM) tersedia
+    @mysqli_query($conn, "
+        CREATE TABLE IF NOT EXISTS provider_profiles (
+            id_profile INT NOT NULL AUTO_INCREMENT,
+            id_user INT NOT NULL,
+            nama_instansi VARCHAR(150) DEFAULT NULL,
+            jenis_instansi VARCHAR(80) DEFAULT NULL,
+            no_legalitas VARCHAR(120) DEFAULT NULL,
+            website VARCHAR(200) DEFAULT NULL,
+            media_sosial VARCHAR(150) DEFAULT NULL,
+            email_resmi VARCHAR(120) DEFAULT NULL,
+            no_telp_instansi VARCHAR(40) DEFAULT NULL,
+            alamat_instansi TEXT DEFAULT NULL,
+            nama_pic VARCHAR(120) DEFAULT NULL,
+            jabatan_pic VARCHAR(100) DEFAULT NULL,
+            no_hp_pic VARCHAR(30) DEFAULT NULL,
+            deskripsi_instansi TEXT DEFAULT NULL,
+            file_legalitas VARCHAR(255) DEFAULT NULL,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (id_profile),
+            UNIQUE KEY uniq_provider_user (id_user)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+
+    // Pastikan tabel custom tahapan seleksi per program beasiswa tersedia
+    @mysqli_query($conn, "
+        CREATE TABLE IF NOT EXISTS beasiswa_tahap (
+            id_tahap INT NOT NULL AUTO_INCREMENT,
+            id_beasiswa INT NOT NULL,
+            urutan INT NOT NULL,
+            nama_tahap VARCHAR(120) NOT NULL,
+            jadwal VARCHAR(100) DEFAULT NULL,
+            deskripsi_tahap TEXT DEFAULT NULL,
+            PRIMARY KEY (id_tahap),
+            KEY idx_beasiswa_tahap (id_beasiswa, urutan)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
 
     // Pastikan tabel log_verifikasi (audit trail riwayat verifikasi admin) tersedia di semua perangkat
     @mysqli_query($conn, "
@@ -212,11 +286,46 @@ function simba_get_tahap_order(string $tahap): int {
 }
 
 /**
- * Ambil label tahap verifikasi.
+ * Ambil label tahap verifikasi (mendukung 5 tahap standar SIMBA maupun custom 'tahap_<id>').
  */
 function simba_get_tahap_label(string $tahap): string {
     $list = simba_get_tahap_list();
-    return $list[$tahap]['label'] ?? 'Screening Berkas';
+    $key  = trim($tahap);
+    if (isset($list[$key])) {
+        return $list[$key]['label'];
+    }
+
+    $custom_id = 0;
+    if (preg_match('/^tahap_(\d+)$/', $key, $m)) {
+        $custom_id = (int) $m[1];
+    } elseif (ctype_digit($key) && (int) $key > 0) {
+        $custom_id = (int) $key;
+    }
+
+    if ($custom_id > 0) {
+        static $custom_label_cache = [];
+        if (isset($custom_label_cache[$custom_id])) {
+            return $custom_label_cache[$custom_id];
+        }
+        $conn = simba_db_conn_store();
+        if ($conn instanceof mysqli) {
+            $stmt = @mysqli_prepare($conn, "SELECT nama_tahap FROM beasiswa_tahap WHERE id_tahap = ? LIMIT 1");
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, "i", $custom_id);
+                if (@mysqli_stmt_execute($stmt)) {
+                    $res = mysqli_stmt_get_result($stmt);
+                    $row = $res ? mysqli_fetch_assoc($res) : null;
+                    if ($row && !empty($row['nama_tahap'])) {
+                        $custom_label_cache[$custom_id] = $row['nama_tahap'];
+                        return $row['nama_tahap'];
+                    }
+                }
+            }
+        }
+        return 'Tahap #' . $custom_id;
+    }
+
+    return 'Screening Berkas';
 }
 
 /**
@@ -513,5 +622,88 @@ function simba_get_log_verifikasi(mysqli $conn, int $id_pendaftaran): array {
     }
 
     return $logs;
+}
+
+/**
+ * Ambil profil instansi Provider Beasiswa berdasarkan id_user.
+ */
+function simba_get_provider_profile(mysqli $conn, int $id_user): ?array {
+    if ($id_user <= 0) {
+        return null;
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $stmt = @mysqli_prepare($conn, "SELECT * FROM provider_profiles WHERE id_user = ? LIMIT 1");
+    if (!$stmt) {
+        return null;
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_user);
+    if (!@mysqli_stmt_execute($stmt)) {
+        return null;
+    }
+
+    $res = mysqli_stmt_get_result($stmt);
+    $row = $res ? mysqli_fetch_assoc($res) : null;
+    return $row ?: null;
+}
+
+/**
+ * Validasi kelengkapan profil & legalitas anti-SCAM Provider Beasiswa (sisi server).
+ */
+function simba_validate_provider_anti_scam(?array $profil): array {
+    $required_fields = [
+        'nama_instansi'      => 'Nama Resmi Instansi',
+        'jenis_instansi'     => 'Jenis Instansi',
+        'no_legalitas'       => 'Nomor Legalitas Resmi',
+        'website'            => 'Website Resmi Instansi',
+        'email_resmi'        => 'Email Resmi Instansi',
+        'no_telp_instansi'   => 'No. Telepon Kantor Resmi',
+        'alamat_instansi'    => 'Alamat Kantor Lengkap',
+        'nama_pic'           => 'Nama Penanggung Jawab (PIC)',
+        'jabatan_pic'        => 'Jabatan PIC',
+        'deskripsi_instansi' => 'Deskripsi Instansi',
+        'file_legalitas'     => 'Dokumen Legalitas Resmi',
+    ];
+
+    $missing = [];
+    foreach ($required_fields as $col => $label) {
+        if (!$profil || trim((string) ($profil[$col] ?? '')) === '') {
+            $missing[] = $label;
+        }
+    }
+
+    return [
+        'complete' => count($missing) === 0,
+        'missing'  => $missing,
+    ];
+}
+
+/**
+ * Ambil daftar custom tahapan seleksi milik suatu program beasiswa.
+ */
+function simba_get_beasiswa_tahap(mysqli $conn, int $id_beasiswa): array {
+    if ($id_beasiswa <= 0) {
+        return [];
+    }
+
+    simba_ensure_verifikasi_schema($conn);
+
+    $stages = [];
+    $stmt = @mysqli_prepare($conn, "SELECT * FROM beasiswa_tahap WHERE id_beasiswa = ? ORDER BY urutan ASC, id_tahap ASC");
+    if (!$stmt) {
+        return [];
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $id_beasiswa);
+    if (@mysqli_stmt_execute($stmt)) {
+        $res = mysqli_stmt_get_result($stmt);
+        while ($res && ($r = mysqli_fetch_assoc($res))) {
+            $stages[] = $r;
+        }
+    }
+
+    return $stages;
 }
 ?>
