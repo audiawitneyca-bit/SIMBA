@@ -43,10 +43,14 @@ $tot_provider = $q_provider ? (int)(mysqli_fetch_assoc($q_provider)['total'] ?? 
 $q_pendaftar   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran");
 $tot_pendaftar = (int)(mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0);
 
-// Hitung pengajuan paket layanan provider yang menunggu konfirmasi Admin
-$tot_paket_pending = 0;
+// Hitung pengajuan paket layanan & verifikasi instansi provider yang menunggu ACC Admin
+$tot_paket_pending    = 0;
+$tot_instansi_pending = 0;
 if (function_exists('simba_get_all_paket_orders')) {
     $tot_paket_pending = count(simba_get_all_paket_orders($conn, 'menunggu_konfirmasi'));
+}
+if (function_exists('simba_get_all_provider_verifikasi')) {
+    $tot_instansi_pending = count(simba_get_all_provider_verifikasi($conn, 'menunggu_verifikasi'));
 }
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
@@ -107,9 +111,9 @@ if ($has_status_review) {
             <a href="review_beasiswa_admin.php" class="menu-item" title="Review Beasiswa Provider">
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Review Beasiswa</span>
-                <?php $tot_review_notif = $tot_pending_rev + $tot_paket_pending; ?>
+                <?php $tot_review_notif = $tot_pending_rev + $tot_paket_pending + $tot_instansi_pending; ?>
                 <?php if ($tot_review_notif > 0): ?>
-                    <span class="notif-badge" title="Pengajuan program / paket menunggu review"><?= $tot_review_notif ?></span>
+                    <span class="notif-badge" title="Pengajuan instansi / program / paket menunggu review"><?= $tot_review_notif ?></span>
                 <?php endif; ?>
             </a>
             <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
@@ -156,6 +160,12 @@ if ($has_status_review) {
         </header>
 
         <div class="dash-content">
+            <?php if ($tot_instansi_pending > 0): ?>
+                <div class="dash-alert alert-warning" data-persist="true">
+                    <i class="ri-building-4-fill"></i>
+                    <span>Ada <strong><?= $tot_instansi_pending ?></strong> akun instansi Provider menunggu verifikasi legalitas (Anti-SCAM) &amp; ACC Admin SIMBA. <a href="review_beasiswa_admin.php?tab=instansi" style="text-decoration:underline; font-weight:800;">Verifikasi instansi &rarr;</a></span>
+                </div>
+            <?php endif; ?>
             <?php if ($tot_pending_rev > 0): ?>
                 <div class="dash-alert alert-warning" data-persist="true">
                     <i class="ri-shield-keyhole-fill"></i>

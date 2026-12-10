@@ -33,9 +33,9 @@ if ($res_tt && mysqli_num_rows($res_tt) > 0) {
     $has_tahap_table = true;
 }
 
-// Filter tab aktif (?tab=menunggu_review|disetujui|ditolak|semua|paket)
+// Filter tab aktif (?tab=menunggu_review|disetujui|ditolak|semua|paket|instansi)
 $active_tab = isset($_GET['tab']) ? strtolower(trim($_GET['tab'])) : 'menunggu_review';
-if (!in_array($active_tab, ['menunggu_review', 'disetujui', 'ditolak', 'semua', 'paket'], true)) {
+if (!in_array($active_tab, ['menunggu_review', 'disetujui', 'ditolak', 'semua', 'paket', 'instansi'], true)) {
     $active_tab = 'menunggu_review';
 }
 
@@ -45,6 +45,15 @@ $cnt_paket_pending = 0;
 foreach ($paket_orders as $po) {
     if (strtolower(trim((string) ($po['status_order'] ?? ''))) === 'menunggu_konfirmasi') {
         $cnt_paket_pending++;
+    }
+}
+
+// Ambil seluruh akun instansi Provider untuk verifikasi anti-SCAM (ACC Admin) secara defensif
+$instansi_list        = function_exists('simba_get_all_provider_verifikasi') ? simba_get_all_provider_verifikasi($conn) : [];
+$cnt_instansi_pending = 0;
+foreach ($instansi_list as $ins) {
+    if (strtolower(trim((string) ($ins['status_verifikasi'] ?? ''))) === 'menunggu_verifikasi') {
+        $cnt_instansi_pending++;
     }
 }
 
@@ -146,9 +155,9 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
             <a href="review_beasiswa_admin.php" class="menu-item active" title="Review Beasiswa Provider">
                 <i class="ri-shield-check-line"></i>
                 <span class="sidebar-text">Review Beasiswa</span>
-                <?php $tot_admin_badge = $cnt_menunggu + $cnt_paket_pending; ?>
+                <?php $tot_admin_badge = $cnt_menunggu + $cnt_paket_pending + $cnt_instansi_pending; ?>
                 <?php if ($tot_admin_badge > 0): ?>
-                    <span class="notif-badge" title="Pengajuan program / paket menunggu review"><?= $tot_admin_badge ?></span>
+                    <span class="notif-badge" title="Pengajuan instansi / program / paket menunggu review"><?= $tot_admin_badge ?></span>
                 <?php endif; ?>
             </a>
             <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
@@ -222,6 +231,12 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 <a href="review_beasiswa_admin.php?tab=semua" class="monitor-tab <?= $active_tab === 'semua' ? 'active' : '' ?>">
                     <span class="tab-dot"></span> Semua Pengajuan (<?= count($list_all) ?>)
                 </a>
+                <a href="review_beasiswa_admin.php?tab=instansi" class="monitor-tab tab-instansi <?= $active_tab === 'instansi' ? 'active' : '' ?>">
+                    <i class="ri-shield-check-fill" style="color:var(--purple);"></i> Verifikasi Instansi (Anti-SCAM)
+                    <?php if ($cnt_instansi_pending > 0): ?>
+                        <span class="tab-count-badge"><?= $cnt_instansi_pending ?></span>
+                    <?php endif; ?>
+                </a>
                 <a href="review_beasiswa_admin.php?tab=paket" class="monitor-tab tab-paket <?= $active_tab === 'paket' ? 'active' : '' ?>">
                     <i class="ri-vip-crown-fill" style="color:var(--orange);"></i> Konfirmasi Paket Provider
                     <?php if ($cnt_paket_pending > 0): ?>
@@ -230,7 +245,156 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                 </a>
             </div>
 
-            <?php if ($active_tab === 'paket'): ?>
+            <?php if ($active_tab === 'instansi'): ?>
+                <!-- ================= TAB VERIFIKASI INSTANSI PROVIDER (ANTI-SCAM GATE) ================= -->
+                <div class="dash-alert alert-info" data-persist="true">
+                    <i class="ri-shield-user-fill"></i>
+                    <span><strong>Verifikasi Instansi Provider (Anti-SCAM):</strong> Periksa keabsahan identitas, nomor legalitas, website, PIC, dan dokumen SK/NPWP instansi. Setelah klik <strong>ACC / Verifikasi Instansi</strong>, menu Paket &amp; Program Beasiswa di akun Provider akan otomatis terbuka.</span>
+                </div>
+
+                <?php if (count($instansi_list) > 0): ?>
+                    <div class="review-queue-list">
+                        <?php foreach ($instansi_list as $inst):
+                            $pid          = (int) $inst['id_provider'];
+                            $sv           = strtolower(trim((string) ($inst['status_verifikasi'] ?? 'belum_lengkap')));
+                            $inst_nm      = trim((string) ($inst['nama_instansi'] ?? '')) !== '' ? $inst['nama_instansi'] : ($inst['akun_pic_nama'] ?? 'Akun Provider #' . $pid);
+                            $check_inst   = function_exists('simba_validate_provider_anti_scam') ? simba_validate_provider_anti_scam($inst) : ['complete' => true, 'missing' => []];
+                            $inst_ok_data = !empty($check_inst['complete']);
+
+                            $sv_cls = 'badge-pending';
+                            $sv_lbl = 'Belum Lengkap';
+                            if ($sv === 'terverifikasi') {
+                                $sv_cls = 'badge-approved';
+                                $sv_lbl = 'Terverifikasi Admin SIMBA';
+                            } elseif ($sv === 'menunggu_verifikasi') {
+                                $sv_cls = 'badge-revisi';
+                                $sv_lbl = 'Menunggu ACC Admin';
+                            } elseif ($sv === 'ditolak') {
+                                $sv_cls = 'badge-rejected';
+                                $sv_lbl = 'Ditolak Admin';
+                            }
+                        ?>
+                            <article class="review-program-card paket-admin-card <?= $sv === 'menunggu_verifikasi' ? 'is-pending-order' : '' ?>">
+                                <div class="review-program-head">
+                                    <div>
+                                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                                            <span class="status-badge <?= $sv_cls ?>"><?= $sv_lbl ?></span>
+                                            <?php if (!empty($inst['jenis_instansi'])): ?>
+                                                <span class="meta-tag tag-provider"><i class="ri-government-line"></i> <?= htmlspecialchars($inst['jenis_instansi']) ?></span>
+                                            <?php endif; ?>
+                                            <span class="meta-tag">ID Provider #<?= $pid ?></span>
+                                            <?php if (!$inst_ok_data): ?>
+                                                <span class="status-badge badge-pending" style="font-size:0.74rem; padding:3px 10px;">
+                                                    Kurang <?= count($check_inst['missing'] ?? []) ?> field wajib
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <h3>
+                                            <i class="ri-building-4-fill" style="color:var(--purple);"></i>
+                                            <?= htmlspecialchars($inst_nm) ?>
+                                        </h3>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                        <?php if (!empty($inst['file_legalitas'])): ?>
+                                            <a href="../<?= htmlspecialchars($inst['file_legalitas']) ?>" target="_blank" class="doc-link" style="padding:8px 14px;">
+                                                <i class="ri-file-shield-2-line"></i> Lihat Dokumen Legalitas (SK/NPWP)
+                                            </a>
+                                        <?php else: ?>
+                                            <span class="status-badge badge-rejected" style="font-size:0.76rem;">
+                                                <i class="ri-alert-fill"></i> Dokumen Legalitas Belum Diunggah
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+
+                                <div class="applicant-meta-grid" style="margin-bottom:12px;">
+                                    <div class="applicant-meta-item">
+                                        <span>No. Legalitas / SK / NPWP</span>
+                                        <strong><?= htmlspecialchars($inst['no_legalitas'] ?: 'Belum diisi') ?></strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Website &amp; Media Sosial</span>
+                                        <strong>
+                                            <?php if (!empty($inst['website'])): ?>
+                                                <a href="<?= htmlspecialchars($inst['website']) ?>" target="_blank" rel="noopener noreferrer" style="color:var(--purple); text-decoration:underline;">
+                                                    <?= htmlspecialchars($inst['website']) ?> <i class="ri-external-link-line"></i>
+                                                </a>
+                                            <?php else: ?>
+                                                Belum diisi
+                                            <?php endif; ?>
+                                            <?= !empty($inst['media_sosial']) ? ' • ' . htmlspecialchars($inst['media_sosial']) : '' ?>
+                                        </strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Email Resmi &amp; Telepon</span>
+                                        <strong><?= htmlspecialchars(($inst['email_resmi'] ?: ($inst['akun_email'] ?? '-')) . ' • ' . ($inst['no_telp_instansi'] ?: '-')) ?></strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Penanggung Jawab (PIC)</span>
+                                        <strong>
+                                            <?= htmlspecialchars($inst['nama_pic'] ?: ($inst['akun_pic_nama'] ?? '-')) ?>
+                                            <?= !empty($inst['jabatan_pic']) ? ' (' . htmlspecialchars($inst['jabatan_pic']) . ')' : '' ?>
+                                            <?= !empty($inst['no_hp_pic']) ? ' • WA: ' . htmlspecialchars($inst['no_hp_pic']) : '' ?>
+                                        </strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Alamat Kantor</span>
+                                        <strong><?= htmlspecialchars($inst['alamat_instansi'] ?: 'Belum diisi') ?></strong>
+                                    </div>
+                                    <div class="applicant-meta-item">
+                                        <span>Terdaftar / Diverifikasi</span>
+                                        <strong>
+                                            <?= !empty($inst['akun_dibuat']) ? date('d M Y', strtotime($inst['akun_dibuat'])) : '-' ?>
+                                            <?= !empty($inst['verified_at']) ? ' • ACC: ' . date('d M Y, H:i', strtotime($inst['verified_at'])) : '' ?>
+                                        </strong>
+                                    </div>
+                                </div>
+
+                                <?php if (!empty($inst['deskripsi_instansi'])): ?>
+                                    <div class="audit-note" style="margin-top:0; margin-bottom:14px;">
+                                        <i class="ri-information-line"></i>
+                                        <div><strong>Deskripsi Instansi:</strong> <?= nl2br(htmlspecialchars($inst['deskripsi_instansi'])) ?></div>
+                                    </div>
+                                <?php endif; ?>
+
+                                <form action="../admin/proses_verifikasi_provider.php" method="POST" class="review-decision-bar">
+                                    <input type="hidden" name="id_provider" value="<?= $pid ?>">
+                                    <div style="flex:1; min-width:240px;">
+                                        <label for="catatanVerifInst<?= $pid ?>" style="display:block; font-size:0.78rem; font-weight:700; color:var(--purple-dark); margin-bottom:5px;">
+                                            Catatan Verifikasi Admin SIMBA (tampil di Dashboard &amp; Profil Provider)
+                                        </label>
+                                        <input type="text" id="catatanVerifInst<?= $pid ?>" name="catatan_verifikasi" class="dash-input"
+                                               value="<?= htmlspecialchars($inst['catatan_verifikasi'] ?? '') ?>"
+                                               placeholder="Contoh: Dokumen SK Kemenkumham & website resmi valid / Alasan penolakan jika ditolak...">
+                                    </div>
+                                    <div class="review-decision-actions">
+                                        <?php if ($inst_ok_data): ?>
+                                            <button type="submit" name="keputusan" value="terverifikasi" class="btn btn-orange">
+                                                <i class="ri-verified-badge-fill"></i> ACC / Verifikasi Instansi
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-quota-full" disabled title="Provider belum melengkapi seluruh profil & dokumen legalitas wajib">
+                                                <i class="ri-lock-2-line"></i> Data Belum Lengkap
+                                            </button>
+                                        <?php endif; ?>
+                                        <button type="submit" name="keputusan" value="ditolak" class="btn btn-reject-outline"
+                                                onclick="return confirm('Tolak verifikasi instansi ini? Pastikan alasan sudah ditulis pada kolom catatan.')">
+                                            <i class="ri-close-circle-line"></i> Tolak
+                                        </button>
+                                    </div>
+                                </form>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="empty-state">
+                        <i class="ri-building-2-line"></i>
+                        <h4>Belum Ada Akun Provider Terdaftar</h4>
+                        <p>Akun instansi yang mendaftar sebagai Provider Beasiswa akan muncul di sini untuk diverifikasi legalitasnya oleh Admin SIMBA.</p>
+                    </div>
+                <?php endif; ?>
+
+            <?php elseif ($active_tab === 'paket'): ?>
                 <!-- ================= TAB KONFIRMASI PAKET LAYANAN PROVIDER ================= -->
                 <div class="dash-alert alert-info" data-persist="true">
                     <i class="ri-handshake-fill"></i>
