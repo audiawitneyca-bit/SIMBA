@@ -16,7 +16,7 @@ $max_row = mysqli_fetch_assoc($q_max);
 $_SESSION['last_seen_pendaftar_id'] = (int)($max_row['max_id'] ?? 0);
 
 $pendaftar = mysqli_query($conn, "
-    SELECT p.*, u.nama_lengkap, u.email, u.nim, u.jenjang, u.jurusan, b.nama_beasiswa
+    SELECT p.*, u.nama_lengkap, u.email, u.nim, u.jenjang, u.jurusan, b.nama_beasiswa, b.penyelenggara
     FROM pendaftaran p
     JOIN users u ON p.id_user = u.id_user
     JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
@@ -85,18 +85,22 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
         </div>
 
         <nav class="sidebar-menu">
-            <span class="menu-label sidebar-text">PANEL ADMIN</span>
+            <span class="menu-label sidebar-text">ADMIN SIMBA</span>
             <a href="dashboard_admin.php" class="menu-item" title="Ringkasan Admin">
                 <i class="ri-pie-chart-2-line"></i>
                 <span class="sidebar-text">Ringkasan</span>
             </a>
-            <a href="kelola_beasiswa.php" class="menu-item" title="Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Kelola Beasiswa</span>
+            <a href="review_beasiswa_admin.php" class="menu-item" title="Review Beasiswa Provider">
+                <i class="ri-shield-check-line"></i>
+                <span class="sidebar-text">Review Beasiswa</span>
             </a>
-            <a href="verifikasi_pendaftar.php" class="menu-item active" title="Verifikasi Pendaftar">
-                <i class="ri-user-follow-line"></i>
-                <span class="sidebar-text">Verifikasi Pendaftar</span>
+            <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
+                <i class="ri-award-line"></i>
+                <span class="sidebar-text">Direktori Beasiswa</span>
+            </a>
+            <a href="verifikasi_pendaftar.php" class="menu-item active" title="Pantau Pendaftar (Read-Only)">
+                <i class="ri-eye-line"></i>
+                <span class="sidebar-text">Pantau Pendaftar</span>
             </a>
             <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima Beasiswa">
                 <i class="ri-file-chart-line"></i>
@@ -124,8 +128,8 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
             <div class="topbar-left">
                 <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="ri-menu-2-line"></i></button>
                 <div>
-                    <h1>Verifikasi Pendaftaran Mahasiswa</h1>
-                    <p>Tinjau berkas KTM, transkrip nilai, IPK, dan tetapkan hasil seleksi (Terima, Revisi, atau Tolak).</p>
+                    <h1>Monitoring Pendaftar (Read-Only)</h1>
+                    <p>Pantau statistik dan progres lamaran mahasiswa di seluruh program beasiswa. Seleksi &amp; keputusan penerima dilakukan sepenuhnya oleh masing-masing Provider.</p>
                 </div>
             </div>
             <div class="topbar-right" style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -154,6 +158,12 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                     <span><?= htmlspecialchars($_GET['error']) ?></span>
                 </div>
             <?php endif; ?>
+
+            <!-- Banner Pemisahan Wewenang 3 Aktor -->
+            <div class="dash-alert alert-info" data-persist="true">
+                <i class="ri-shield-user-fill"></i>
+                <span><strong>Mode Pantau (Read-Only):</strong> Admin SIMBA tidak ikut campur dalam seleksi penerima beasiswa. Peninjauan berkas dan penentuan kelulusan mahasiswa dilakukan langsung melalui Dashboard masing-masing <strong>Provider Beasiswa</strong>.</span>
+            </div>
 
             <!-- Ringkasan Tahapan Verifikasi -->
             <section class="summary-grid-four">
@@ -190,8 +200,8 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
             <section class="dash-section">
                 <div class="section-bar">
                     <div>
-                        <h2><i class="ri-user-search-fill"></i> Daftar Pengajuan & Screening Berkas</h2>
-                        <p>Klik <strong>Screening Berkas</strong> untuk meninjau dokumen KTM & Transkrip secara langsung serta mengatur tahapan verifikasi.</p>
+                        <h2><i class="ri-eye-fill"></i> Daftar Lamaran Mahasiswa (Pantauan Admin)</h2>
+                        <p>Gunakan filter di samping untuk memantau persebaran pelamar dan status seleksi oleh Provider Instansi.</p>
                     </div>
                     <div class="filter-controls">
                         <select id="filterBeasiswa" class="filter-select" aria-label="Filter Program Beasiswa">
@@ -235,7 +245,7 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                         <th>Program & Alasan</th>
                                         <th>IPK & Screening Berkas</th>
                                         <th>Tahap Verifikasi & Status</th>
-                                        <th>Tindakan Screening</th>
+                                        <th>Penanggung Jawab Seleksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -349,31 +359,12 @@ $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
                                         </td>
                                         <td>
                                             <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
-                                                <a href="screening_berkas.php?id=<?= (int)$row['id_pendaftaran'] ?>"
-                                                   class="btn btn-orange" style="padding: 7px 14px; font-size: 0.8rem; border-radius: 50px;">
-                                                    <i class="ri-file-search-line"></i> Screening Berkas
-                                                </a>
-                                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                                    <button type="button"
-                                                            class="status-badge badge-revisi open-verif-modal"
-                                                            style="border:none; cursor:pointer;"
-                                                            data-id="<?= (int)$row['id_pendaftaran'] ?>"
-                                                            data-nama="<?= htmlspecialchars($row['nama_lengkap'], ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-beasiswa="<?= htmlspecialchars($row['nama_beasiswa'], ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-status="<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-tahap="<?= htmlspecialchars($tahap_key, ENT_QUOTES, 'UTF-8') ?>"
-                                                            data-catatan="<?= htmlspecialchars($row['catatan_admin'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                                        <i class="ri-edit-2-line"></i> Ubah Cepat
-                                                    </button>
-                                                    <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=diterima"
-                                                       class="status-badge badge-approved" style="text-decoration: none;" title="Terima langsung">
-                                                        <i class="ri-check-line"></i> Terima
-                                                    </a>
-                                                    <a href="../admin/proses_verifikasi.php?id=<?= $row['id_pendaftaran'] ?>&status=ditolak"
-                                                       class="status-badge badge-rejected" style="text-decoration: none;" title="Tolak langsung">
-                                                        <i class="ri-close-line"></i> Tolak
-                                                    </a>
-                                                </div>
+                                                <span class="meta-tag tag-provider">
+                                                    <i class="ri-building-2-line"></i> <?= htmlspecialchars($row['penyelenggara'] ?? 'Provider Beasiswa') ?>
+                                                </span>
+                                                <span style="font-size: 0.76rem; color: var(--text-muted);">
+                                                    <i class="ri-lock-line"></i> Diseleksi oleh Provider
+                                                </span>
                                             </div>
                                         </td>
                                     </tr>

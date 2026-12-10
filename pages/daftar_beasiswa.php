@@ -37,9 +37,16 @@ $beasiswa       = null;
 $already_app    = null;
 $page_error     = '';
 
-// Ambil semua beasiswa aktif untuk opsi ganti program di Mode Pendaftaran Baru
+// Ambil semua beasiswa yang disetujui Admin SIMBA untuk opsi ganti program di Mode Pendaftaran Baru
+$has_status_review = false;
+$res_sr = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa LIKE 'status_review'");
+if ($res_sr && mysqli_num_rows($res_sr) > 0) {
+    $has_status_review = true;
+}
+$where_approved = $has_status_review ? "WHERE LOWER(COALESCE(status_review, 'disetujui')) = 'disetujui'" : "";
+
 $all_beasiswa = [];
-$q_all = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa DESC");
+$q_all = mysqli_query($conn, "SELECT * FROM beasiswa $where_approved ORDER BY is_unggulan DESC, id_beasiswa DESC");
 if ($q_all) {
     while ($b_row = mysqli_fetch_assoc($q_all)) {
         $all_beasiswa[] = $b_row;
@@ -101,9 +108,12 @@ if ($revisi_id > 0) {
     if (!$beasiswa) {
         $page_error = "Program beasiswa tidak ditemukan atau belum tersedia.";
     } else {
+        $sr_b  = strtolower(trim((string) ($beasiswa['status_review'] ?? 'disetujui')));
         $st_b  = strtolower($beasiswa['status'] ?? 'aktif');
         $exp_b = !empty($beasiswa['deadline']) && $beasiswa['deadline'] < date('Y-m-d');
-        if ($st_b !== 'aktif') {
+        if ($has_status_review && $sr_b !== 'disetujui') {
+            $page_error = "Program beasiswa ini belum disetujui atau belum ditayangkan oleh Admin SIMBA.";
+        } elseif ($st_b !== 'aktif') {
             $page_error = "Maaf, program beasiswa ini sedang ditutup oleh penyelenggara.";
         } elseif ($exp_b) {
             $page_error = "Maaf, batas waktu pendaftaran untuk program beasiswa ini telah berakhir (" . date('d M Y', strtotime($beasiswa['deadline'])) . ").";
@@ -150,6 +160,39 @@ $val_semester = $is_revisi_mode ? ($revisi_data['semester'] ?? $profil_user['sem
 $val_no_hp    = $is_revisi_mode ? ($revisi_data['no_hp'] ?? $profil_user['no_hp'] ?? '') : ($profil_user['no_hp'] ?? '');
 $val_ipk      = $is_revisi_mode ? ($revisi_data['ipk'] ?? $profil_user['ipk'] ?? '') : ($profil_user['ipk'] ?? '');
 $val_alasan   = $is_revisi_mode ? ($revisi_data['alasan_mendaftar'] ?? '') : '';
+
+// Muat rangkaian tahapan custom dari Provider & profil singkat instansi (defensif)
+$program_stages = [];
+$provider_meta  = null;
+if ($beasiswa && $id_beasiswa > 0) {
+    $res_tt = @mysqli_query($conn, "SHOW TABLES LIKE 'beasiswa_tahap'");
+    if ($res_tt && mysqli_num_rows($res_tt) > 0) {
+        $qt = @mysqli_prepare($conn, "SELECT * FROM beasiswa_tahap WHERE id_beasiswa = ? ORDER BY urutan ASC, id_tahap ASC");
+        if ($qt) {
+            mysqli_stmt_bind_param($qt, "i", $id_beasiswa);
+            if (@mysqli_stmt_execute($qt)) {
+                $rt = mysqli_stmt_get_result($qt);
+                while ($rt && ($tr = mysqli_fetch_assoc($rt))) {
+                    $program_stages[] = $tr;
+                }
+            }
+        }
+    }
+
+    if (!empty($beasiswa['id_provider'])) {
+        $res_pt = @mysqli_query($conn, "SHOW TABLES LIKE 'provider_profiles'");
+        if ($res_pt && mysqli_num_rows($res_pt) > 0) {
+            $qp = @mysqli_prepare($conn, "SELECT nama_instansi, jenis_instansi, website FROM provider_profiles WHERE id_user = ? LIMIT 1");
+            if ($qp) {
+                $pid = (int) $beasiswa['id_provider'];
+                mysqli_stmt_bind_param($qp, "i", $pid);
+                if (@mysqli_stmt_execute($qp)) {
+                    $provider_meta = mysqli_fetch_assoc(mysqli_stmt_get_result($qp)) ?: null;
+                }
+            }
+        }
+    }
+}
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
@@ -363,6 +406,49 @@ $is_kuota_low   = ($beasiswa && !$is_kuota_penuh && $b_kuota > 0 && ($sisa_kuota
                                 <?php if (!empty($beasiswa['deadline'])): ?>
                                     <span class="meta-tag"><i class="ri-calendar-event-line"></i> Batas Daftar: <?= date('d M Y', strtotime($beasiswa['deadline'])) ?></span>
                                 <?php endif; ?>
+                                <?php if ($provider_meta): ?>
+                                    <span class="meta-tag" style="background:#dcfce7; color:#15803d;">
+                                        <i class="ri-verified-badge-fill"></i> Instansi Terverifikasi SIMBA
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- Rangkaian Tahapan Program dari Provider -->
+                            <div class="program-roadmap-box">
+                                <div class="program-roadmap-title">
+                                    <i class="ri-flow-chart"></i>
+                                    <span>Rangkaian Tahapan Program Beasiswa</span>
+                                </div>
+                                <ol class="program-roadmap-list">
+                                    <?php if (count($program_stages) > 0): ?>
+                                        <?php foreach ($program_stages as $idx_st => $st_row): ?>
+                                            <li>
+                                                <span class="roadmap-num"><?= ($idx_st + 1) ?></span>
+                                                <div class="roadmap-body">
+                                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                                        <strong><?= htmlspecialchars($st_row['nama_tahap']) ?></strong>
+                                                        <?php if (!empty($st_row['jadwal'])): ?>
+                                                            <span class="stage-date-pill"><?= htmlspecialchars($st_row['jadwal']) ?></span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <?php if (!empty($st_row['deskripsi_tahap'])): ?>
+                                                        <p><?= htmlspecialchars($st_row['deskripsi_tahap']) ?></p>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <?php foreach (simba_get_tahap_list() as $def_st): ?>
+                                            <li>
+                                                <span class="roadmap-num"><?= (int) $def_st['order'] ?></span>
+                                                <div class="roadmap-body">
+                                                    <strong><?= htmlspecialchars($def_st['label']) ?></strong>
+                                                    <p><?= htmlspecialchars($def_st['admin_desc']) ?></p>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </ol>
                             </div>
                         </div>
                     </section>

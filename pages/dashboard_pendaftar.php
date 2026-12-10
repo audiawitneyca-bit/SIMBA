@@ -28,14 +28,31 @@ $profil_user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_user)) ?: [
     'no_hp'        => ''
 ];
 
-// Ambil daftar program beasiswa (defensif untuk semua versi tabel DB)
+// Ambil daftar program beasiswa yang sudah disetujui Admin SIMBA (defensif untuk semua versi tabel DB)
+$has_status_review = false;
+$res_sr = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa LIKE 'status_review'");
+if ($res_sr && mysqli_num_rows($res_sr) > 0) {
+    $has_status_review = true;
+}
+$where_approved = $has_status_review ? "WHERE LOWER(COALESCE(status_review, 'disetujui')) = 'disetujui'" : "";
+
 try {
-    $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY is_unggulan DESC, id_beasiswa DESC");
+    $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa $where_approved ORDER BY is_unggulan DESC, id_beasiswa DESC");
     if (!$beasiswa) {
-        $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa DESC");
+        $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa $where_approved ORDER BY id_beasiswa DESC");
     }
 } catch (mysqli_sql_exception $e) {
     $beasiswa = mysqli_query($conn, "SELECT * FROM beasiswa ORDER BY id_beasiswa DESC");
+}
+
+// Hitung jumlah custom tahapan seleksi per beasiswa (defensif)
+$tahap_count_by_bid = [];
+$res_tt = @mysqli_query($conn, "SHOW TABLES LIKE 'beasiswa_tahap'");
+if ($res_tt && mysqli_num_rows($res_tt) > 0) {
+    $q_tc = @mysqli_query($conn, "SELECT id_beasiswa, COUNT(*) AS jml FROM beasiswa_tahap GROUP BY id_beasiswa");
+    while ($q_tc && ($tc = mysqli_fetch_assoc($q_tc))) {
+        $tahap_count_by_bid[(int) $tc['id_beasiswa']] = (int) $tc['jml'];
+    }
 }
 $list_beasiswa = [];
 $opsi_jenjang  = [];
@@ -364,6 +381,9 @@ $js_dash_v      = @filemtime('../assets/js/dashboard.js') ?: time();
                                     <span class="meta-tag tag-provider"><i class="ri-building-2-line"></i> <?= htmlspecialchars($b_provider) ?></span>
                                     <span class="meta-tag"><i class="ri-graduation-cap-line"></i> <?= htmlspecialchars($b_jenjang) ?></span>
                                     <span class="meta-tag"><i class="ri-book-open-line"></i> <?= htmlspecialchars($b_jurusan) ?></span>
+                                    <?php if (!empty($tahap_count_by_bid[$bid])): ?>
+                                        <span class="meta-tag"><i class="ri-flow-chart"></i> <?= (int) $tahap_count_by_bid[$bid] ?> Tahap</span>
+                                    <?php endif; ?>
                                     <?php if ($is_open && !$is_kuota_penuh): ?>
                                         <span class="meta-tag" style="background:#dcfce7; color:#15803d;"><i class="ri-checkbox-circle-line"></i> Dibuka</span>
                                     <?php elseif ($is_open && $is_kuota_penuh): ?>

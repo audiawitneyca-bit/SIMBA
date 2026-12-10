@@ -10,40 +10,59 @@ if (!isset($_SESSION['id_user']) || $_SESSION['role'] !== 'admin') {
 
 simba_ensure_verifikasi_schema($conn);
 
-// Ringkasan angka panel admin (5 metrik utama)
-$q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status) = 'aktif' OR status IS NULL");
-$tot_beasiswa = (int)(mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0);
+// Deteksi defensif kolom review & aktor provider
+$b_cols = [];
+$res_bc = @mysqli_query($conn, "SHOW COLUMNS FROM beasiswa");
+if ($res_bc) {
+    while ($c = mysqli_fetch_assoc($res_bc)) {
+        $b_cols[$c['Field']] = true;
+    }
+}
+$has_status_review = isset($b_cols['status_review']);
+
+// Ringkasan angka panel Admin SIMBA (Kurator & Pengawas Anti-SCAM)
+if ($has_status_review) {
+    $q_pending_rev   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status_review) = 'menunggu_review'");
+    $tot_pending_rev = (int)(mysqli_fetch_assoc($q_pending_rev)['total'] ?? 0);
+
+    $q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(COALESCE(status_review, 'disetujui')) = 'disetujui' AND (LOWER(status) = 'aktif' OR status IS NULL)");
+    $tot_beasiswa = (int)(mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0);
+
+    $q_rejected_rev   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status_review) = 'ditolak'");
+    $tot_rejected_rev = (int)(mysqli_fetch_assoc($q_rejected_rev)['total'] ?? 0);
+} else {
+    $tot_pending_rev  = 0;
+    $tot_rejected_rev = 0;
+    $q_beasiswa   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM beasiswa WHERE LOWER(status) = 'aktif' OR status IS NULL");
+    $tot_beasiswa = (int)(mysqli_fetch_assoc($q_beasiswa)['total'] ?? 0);
+}
+
+$q_provider   = @mysqli_query($conn, "SELECT COUNT(*) AS total FROM users WHERE role = 'provider'");
+$tot_provider = $q_provider ? (int)(mysqli_fetch_assoc($q_provider)['total'] ?? 0) : 0;
 
 $q_pendaftar   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran");
 $tot_pendaftar = (int)(mysqli_fetch_assoc($q_pendaftar)['total'] ?? 0);
-
-$q_menunggu   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%'");
-$tot_menunggu = (int)(mysqli_fetch_assoc($q_menunggu)['total'] ?? 0);
-
-$q_revisi   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) = 'revisi'");
-$tot_revisi = (int)(mysqli_fetch_assoc($q_revisi)['total'] ?? 0);
-
-$q_lolos   = mysqli_query($conn, "SELECT COUNT(*) AS total FROM pendaftaran WHERE LOWER(status) = 'diterima'");
-$tot_lolos = (int)(mysqli_fetch_assoc($q_lolos)['total'] ?? 0);
 
 $css_style_v = @filemtime('../assets/css/style.css') ?: time();
 $css_dash_v  = @filemtime('../assets/css/dashboard.css') ?: time();
 $js_dash_v   = @filemtime('../assets/js/dashboard.js') ?: time();
 
-// Hitung pendaftar baru yang belum dilihat admin untuk badge notifikasi sidebar
-$last_seen_id   = $_SESSION['last_seen_pendaftar_id'] ?? 0;
-$q_notif        = mysqli_query($conn, "SELECT COUNT(*) AS baru FROM pendaftaran WHERE (LOWER(status) LIKE '%menunggu%' OR LOWER(status) LIKE '%proses%' OR LOWER(status) LIKE '%pending%') AND id_pendaftaran > $last_seen_id");
-$jml_notif_baru = (int)(mysqli_fetch_assoc($q_notif)['baru'] ?? 0);
-
-// Pengajuan terbaru masuk (5 terakhir) untuk pemantauan cepat admin
-$q_terbaru = mysqli_query($conn, "
-    SELECT p.id_pendaftaran, p.ipk, p.status, p.tahap_verifikasi, p.tanggal_daftar, u.nama_lengkap, b.nama_beasiswa
-    FROM pendaftaran p
-    JOIN users u ON p.id_user = u.id_user
-    JOIN beasiswa b ON p.id_beasiswa = b.id_beasiswa
-    ORDER BY p.id_pendaftaran DESC
-    LIMIT 5
-");
+// Pengajuan beasiswa terbaru dari provider untuk di-review Admin SIMBA
+if ($has_status_review) {
+    $q_antrean = @mysqli_query($conn, "
+        SELECT id_beasiswa, nama_beasiswa, penyelenggara, jenjang, kuota, deadline, status_review
+        FROM beasiswa
+        ORDER BY FIELD(COALESCE(status_review, 'disetujui'), 'menunggu_review', 'ditolak', 'disetujui'), id_beasiswa DESC
+        LIMIT 6
+    ");
+} else {
+    $q_antrean = @mysqli_query($conn, "
+        SELECT id_beasiswa, nama_beasiswa, penyelenggara, jenjang, kuota, deadline
+        FROM beasiswa
+        ORDER BY id_beasiswa DESC
+        LIMIT 6
+    ");
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -74,21 +93,25 @@ $q_terbaru = mysqli_query($conn, "
         </div>
 
         <nav class="sidebar-menu">
-            <span class="menu-label sidebar-text">PANEL ADMIN</span>
+            <span class="menu-label sidebar-text">ADMIN SIMBA</span>
             <a href="dashboard_admin.php" class="menu-item active" title="Ringkasan Admin">
                 <i class="ri-pie-chart-2-line"></i>
                 <span class="sidebar-text">Ringkasan</span>
             </a>
-            <a href="kelola_beasiswa.php" class="menu-item" title="Kelola Beasiswa">
-                <i class="ri-award-line"></i>
-                <span class="sidebar-text">Kelola Beasiswa</span>
-            </a>
-            <a href="verifikasi_pendaftar.php" class="menu-item" title="Verifikasi Pendaftar">
-                <i class="ri-user-follow-line"></i>
-                <span class="sidebar-text">Verifikasi Pendaftar</span>
-                <?php if ($jml_notif_baru > 0): ?>
-                    <span class="notif-badge"><?= $jml_notif_baru ?></span>
+            <a href="review_beasiswa_admin.php" class="menu-item" title="Review Beasiswa Provider">
+                <i class="ri-shield-check-line"></i>
+                <span class="sidebar-text">Review Beasiswa</span>
+                <?php if ($tot_pending_rev > 0): ?>
+                    <span class="notif-badge" title="Pengajuan menunggu review"><?= $tot_pending_rev ?></span>
                 <?php endif; ?>
+            </a>
+            <a href="kelola_beasiswa.php" class="menu-item" title="Direktori Beasiswa">
+                <i class="ri-award-line"></i>
+                <span class="sidebar-text">Direktori Beasiswa</span>
+            </a>
+            <a href="verifikasi_pendaftar.php" class="menu-item" title="Pantau Pendaftar (Read-Only)">
+                <i class="ri-eye-line"></i>
+                <span class="sidebar-text">Pantau Pendaftar</span>
             </a>
             <a href="cetak_rekap.php" class="menu-item" title="Rekap Penerima Beasiswa">
                 <i class="ri-file-chart-line"></i>
@@ -116,62 +139,62 @@ $q_terbaru = mysqli_query($conn, "
             <div class="topbar-left">
                 <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="ri-menu-2-line"></i></button>
                 <div>
-                    <h1>Panel Administrator</h1>
-                    <p>Halo, <strong><?= htmlspecialchars($_SESSION['nama']) ?></strong>! Kelola program beasiswa dan seleksi pendaftar di sini.</p>
+                    <h1>Panel Administrator SIMBA</h1>
+                    <p>Halo, <strong><?= htmlspecialchars($_SESSION['nama']) ?></strong>! Review pengajuan program dari Provider Instansi (anti-SCAM) sebelum ditayangkan ke portal mahasiswa.</p>
                 </div>
             </div>
             <div class="topbar-right">
-                <span class="role-badge"><i class="ri-shield-star-fill"></i> Admin Verifikator</span>
+                <span class="role-badge"><i class="ri-shield-star-fill"></i> Pemilik &amp; Kurator SIMBA</span>
             </div>
         </header>
 
         <div class="dash-content">
-            <?php if ($jml_notif_baru > 0): ?>
-                <div class="dash-alert alert-info">
-                    <i class="ri-notification-3-fill"></i>
-                    <span>Ada <strong><?= $jml_notif_baru ?></strong> pengajuan beasiswa baru menunggu tinjauan verifikasi. <a href="verifikasi_pendaftar.php" style="text-decoration:underline; font-weight:800;">Periksa sekarang &rarr;</a></span>
+            <?php if ($tot_pending_rev > 0): ?>
+                <div class="dash-alert alert-warning" data-persist="true">
+                    <i class="ri-shield-keyhole-fill"></i>
+                    <span>Ada <strong><?= $tot_pending_rev ?></strong> pengajuan program beasiswa baru dari Provider menunggu review legalitas &amp; kelayakan. <a href="review_beasiswa_admin.php" style="text-decoration:underline; font-weight:800;">Review sekarang &rarr;</a></span>
                 </div>
             <?php endif; ?>
 
-            <!-- Kartu Statistik Admin (5 Metrik Utama) -->
+            <!-- Kartu Statistik Admin SIMBA (5 Metrik Kurasi & Ekosistem) -->
             <section class="summary-grid-five">
                 <div class="summary-card card-purple-grad">
-                    <div class="summary-icon"><i class="ri-award-fill"></i></div>
+                    <div class="summary-icon"><i class="ri-hourglass-2-fill"></i></div>
                     <div>
-                        <span class="summary-label">Program Beasiswa</span>
-                        <h3><?= $tot_beasiswa ?></h3>
-                    </div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="summary-icon icon-purple"><i class="ri-group-fill"></i></div>
-                    <div>
-                        <span class="summary-label">Total Pendaftar</span>
-                        <h3><?= $tot_pendaftar ?></h3>
-                    </div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="summary-icon icon-orange"><i class="ri-time-fill"></i></div>
-                    <div>
-                        <span class="summary-label">Menunggu Verifikasi</span>
-                        <h3><?= $tot_menunggu ?></h3>
-                    </div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="summary-icon" style="background:#e0f2fe; color:#0369a1;"><i class="ri-edit-circle-fill"></i></div>
-                    <div>
-                        <span class="summary-label">Perlu Revisi</span>
-                        <h3><?= $tot_revisi ?></h3>
+                        <span class="summary-label">Menunggu Review</span>
+                        <h3><?= $tot_pending_rev ?></h3>
                     </div>
                 </div>
 
                 <div class="summary-card">
                     <div class="summary-icon icon-green"><i class="ri-checkbox-circle-fill"></i></div>
                     <div>
-                        <span class="summary-label">Peserta Lolos</span>
-                        <h3><?= $tot_lolos ?></h3>
+                        <span class="summary-label">Beasiswa Tayang</span>
+                        <h3><?= $tot_beasiswa ?></h3>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon" style="background:#fee2e2; color:#dc2626;"><i class="ri-close-circle-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Pengajuan Ditolak</span>
+                        <h3><?= $tot_rejected_rev ?></h3>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon icon-purple"><i class="ri-building-2-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Provider Terdaftar</span>
+                        <h3><?= $tot_provider ?></h3>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon icon-orange"><i class="ri-group-fill"></i></div>
+                    <div>
+                        <span class="summary-label">Total Lamaran (Info)</span>
+                        <h3><?= $tot_pendaftar ?></h3>
                     </div>
                 </div>
             </section>
@@ -180,104 +203,105 @@ $q_terbaru = mysqli_query($conn, "
             <section class="dash-section">
                 <div class="section-bar">
                     <div>
-                        <h2><i class="ri-apps-2-fill"></i> Menu Pengelolaan Utama</h2>
-                        <p>Pilih modul pengelolaan yang ingin kamu akses sekarang.</p>
+                        <h2><i class="ri-apps-2-fill"></i> Wewenang Pengelolaan Admin SIMBA</h2>
+                        <p>Admin SIMBA berfokus memverifikasi legalitas provider &amp; menayangkan program beasiswa; seleksi pelamar sepenuhnya dikelola masing-masing Provider.</p>
                     </div>
                 </div>
 
                 <div class="summary-grid">
+                    <a href="review_beasiswa_admin.php" class="beasiswa-card" style="text-decoration: none;">
+                        <div class="b-card-top">
+                            <div class="summary-icon icon-orange"><i class="ri-shield-check-fill"></i></div>
+                            <span class="deadline-pill">Prioritas Utama</span>
+                        </div>
+                        <h3>Review Pengajuan Provider</h3>
+                        <p class="b-desc">Periksa profil &amp; dokumen legalitas instansi (anti-SCAM), detail program, dan tahapan custom, lalu Setujui agar tayang atau Tolak.</p>
+                        <span class="btn btn-orange w-100">Buka Antrean Review <i class="ri-arrow-right-line"></i></span>
+                    </a>
+
                     <a href="kelola_beasiswa.php" class="beasiswa-card" style="text-decoration: none;">
                         <div class="b-card-top">
-                            <div class="summary-icon icon-orange"><i class="ri-add-box-fill"></i></div>
-                            <span class="kuota-pill">Manajemen Program</span>
+                            <div class="summary-icon icon-purple"><i class="ri-award-fill"></i></div>
+                            <span class="kuota-pill">Kurasi Portal</span>
                         </div>
-                        <h3>Kelola Data Beasiswa</h3>
-                        <p class="b-desc">Tambah atau edit program beasiswa, atur kuota penerima, jenjang, deadline, atau pilih program unggulan landing page.</p>
-                        <span class="btn btn-outline-purple w-100">Buka Kelola Beasiswa <i class="ri-arrow-right-line"></i></span>
+                        <h3>Direktori &amp; Program Unggulan</h3>
+                        <p class="b-desc">Pantau seluruh program beasiswa tayang di halaman utama SIMBA, tetapkan badge Unggulan, atau nonaktifkan program bermasalah.</p>
+                        <span class="btn btn-outline-purple w-100">Buka Direktori Beasiswa <i class="ri-arrow-right-line"></i></span>
                     </a>
 
                     <a href="verifikasi_pendaftar.php" class="beasiswa-card" style="text-decoration: none;">
                         <div class="b-card-top">
-                            <div class="summary-icon icon-purple"><i class="ri-checkbox-multiple-fill"></i></div>
-                            <span class="deadline-pill">Seleksi Berkas</span>
+                            <div class="summary-icon icon-green"><i class="ri-eye-fill"></i></div>
+                            <span class="kuota-pill">Mode Read-Only</span>
                         </div>
-                        <h3>Verifikasi Pendaftaran Mahasiswa</h3>
-                        <p class="b-desc">Tinjau berkas KTM, transkrip nilai, dan IPK pelamar, lalu tetapkan status (Diterima, Revisi, atau Ditolak) beserta instruksi.</p>
-                        <span class="btn btn-orange w-100">Buka Verifikasi Pendaftar <i class="ri-arrow-right-line"></i></span>
-                    </a>
-
-                    <a href="cetak_rekap.php" class="beasiswa-card" style="text-decoration: none;">
-                        <div class="b-card-top">
-                            <div class="summary-icon icon-green"><i class="ri-printer-fill"></i></div>
-                            <span class="kuota-pill">Handover Penyelenggara</span>
-                        </div>
-                        <h3>Rekap &amp; Export Penerima</h3>
-                        <p class="b-desc">Cetak berita acara atau unduh file CSV daftar penerima berstatus Diterima untuk diserahkan ke Instansi Penyelenggara.</p>
-                        <span class="btn btn-outline-purple w-100">Buka Rekap Penerima <i class="ri-arrow-right-line"></i></span>
+                        <h3>Pantau Statistik Pendaftar</h3>
+                        <p class="b-desc">Pantau sebaran lamaran mahasiswa di setiap program secara read-only (keputusan seleksi dilakukan penuh oleh Provider terkait).</p>
+                        <span class="btn btn-outline-purple w-100">Pantau Pendaftar <i class="ri-arrow-right-line"></i></span>
                     </a>
                 </div>
             </section>
 
-            <!-- Pengajuan Terbaru Masuk -->
+            <!-- Antrean Review Pengajuan Beasiswa Provider -->
             <section class="dash-section">
                 <div class="section-bar">
                     <div>
-                        <h2><i class="ri-history-line"></i> Pengajuan Terbaru Masuk</h2>
-                        <p>5 pengajuan beasiswa paling baru dari mahasiswa pendaftar.</p>
+                        <h2><i class="ri-shield-flash-line"></i> Pengajuan Program Beasiswa Provider</h2>
+                        <p>Daftar program terbaru dari instansi provider beserta status kurasi Admin SIMBA.</p>
                     </div>
-                    <a href="verifikasi_pendaftar.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.85rem;">
-                        Lihat Semua <i class="ri-arrow-right-line"></i>
+                    <a href="review_beasiswa_admin.php" class="btn btn-outline-purple" style="padding: 8px 16px; font-size: 0.85rem;">
+                        Lihat Semua Antrean <i class="ri-arrow-right-line"></i>
                     </a>
                 </div>
 
                 <div class="table-card">
-                    <?php if ($q_terbaru && mysqli_num_rows($q_terbaru) > 0): ?>
+                    <?php if ($q_antrean && mysqli_num_rows($q_antrean) > 0): ?>
                         <div class="table-responsive">
                             <table class="modern-table">
                                 <thead>
                                     <tr>
-                                        <th>Mahasiswa</th>
                                         <th>Program Beasiswa</th>
-                                        <th>IPK</th>
-                                        <th>Tahap & Status</th>
+                                        <th>Instansi Provider</th>
+                                        <th>Kuota &amp; Deadline</th>
+                                        <th>Status Review Admin</th>
                                         <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php while ($t = mysqli_fetch_assoc($q_terbaru)):
-                                        $st = strtolower($t['status'] ?? 'menunggu');
-                                        $th = simba_normalize_tahap($t['tahap_verifikasi'] ?? null, $st);
-                                        $badge_class = 'badge-pending';
-                                        $badge_icon  = 'ri-time-line';
-                                        if (str_contains($st, 'terima') || str_contains($st, 'lolos')) {
-                                            $badge_class = 'badge-approved';
-                                            $badge_icon  = 'ri-checkbox-circle-line';
-                                        } elseif (str_contains($st, 'revisi')) {
-                                            $badge_class = 'badge-revisi';
-                                            $badge_icon  = 'ri-edit-circle-line';
-                                        } elseif (str_contains($st, 'tolak') || str_contains($st, 'gagal')) {
-                                            $badge_class = 'badge-rejected';
-                                            $badge_icon  = 'ri-close-circle-line';
+                                    <?php while ($b = mysqli_fetch_assoc($q_antrean)):
+                                        $sr = strtolower(trim((string) ($b['status_review'] ?? 'disetujui')));
+                                        $sr_badge = 'badge-pending';
+                                        $sr_icon  = 'ri-time-line';
+                                        $sr_label = 'Menunggu Review';
+                                        if ($sr === 'disetujui') {
+                                            $sr_badge = 'badge-approved';
+                                            $sr_icon  = 'ri-checkbox-circle-line';
+                                            $sr_label = 'Disetujui / Tayang';
+                                        } elseif ($sr === 'ditolak') {
+                                            $sr_badge = 'badge-rejected';
+                                            $sr_icon  = 'ri-close-circle-line';
+                                            $sr_label = 'Ditolak';
                                         }
                                     ?>
                                     <tr>
                                         <td>
-                                            <strong><?= htmlspecialchars($t['nama_lengkap']) ?></strong>
-                                            <div style="font-size:0.76rem; color:var(--text-muted);"><?= !empty($t['tanggal_daftar']) ? date('d M Y', strtotime($t['tanggal_daftar'])) : '-' ?></div>
+                                            <strong><?= htmlspecialchars($b['nama_beasiswa']) ?></strong>
+                                            <div style="font-size:0.76rem; color:var(--text-muted);"><?= htmlspecialchars($b['jenjang'] ?? 'S1 / D3') ?></div>
                                         </td>
-                                        <td><?= htmlspecialchars($t['nama_beasiswa']) ?></td>
-                                        <td><span class="ipk-tag"><?= number_format((float)($t['ipk'] ?? 0), 2) ?></span></td>
+                                        <td><?= htmlspecialchars($b['penyelenggara'] ?? 'SIMBA Foundation') ?></td>
                                         <td>
-                                            <div class="mini-stage-pill" style="margin-bottom:4px;">
-                                                <?= htmlspecialchars(simba_get_tahap_label($th)) ?>
-                                            </div><br>
-                                            <span class="status-badge <?= $badge_class ?>">
-                                                <i class="<?= $badge_icon ?>"></i> <?= htmlspecialchars(ucfirst($t['status'] ?? 'Menunggu')) ?>
+                                            <span class="kuota-pill"><?= (int) ($b['kuota'] ?? 0) ?> Kuota</span>
+                                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:3px;">
+                                                <?= !empty($b['deadline']) ? date('d M Y', strtotime($b['deadline'])) : '-' ?>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="status-badge <?= $sr_badge ?>">
+                                                <i class="<?= $sr_icon ?>"></i> <?= $sr_label ?>
                                             </span>
                                         </td>
                                         <td>
-                                            <a href="screening_berkas.php?id=<?= (int)$t['id_pendaftaran'] ?>" class="doc-link" style="padding:6px 12px;">
-                                                <i class="ri-file-search-line"></i> Screening
+                                            <a href="review_beasiswa_admin.php?tab=<?= urlencode($sr) ?>" class="doc-link" style="padding:6px 12px;">
+                                                <i class="ri-shield-check-line"></i> <?= $sr === 'menunggu_review' ? 'Review Sekarang' : 'Lihat Detail' ?>
                                             </a>
                                         </td>
                                     </tr>
@@ -288,8 +312,8 @@ $q_terbaru = mysqli_query($conn, "
                     <?php else: ?>
                         <div class="empty-state">
                             <i class="ri-inbox-line"></i>
-                            <h4>Belum Ada Pengajuan</h4>
-                            <p>Pengajuan beasiswa dari mahasiswa akan muncul di sini.</p>
+                            <h4>Belum Ada Pengajuan Beasiswa</h4>
+                            <p>Program beasiswa yang diajukan oleh Provider akan muncul otomatis di sini untuk direview.</p>
                         </div>
                     <?php endif; ?>
                 </div>
