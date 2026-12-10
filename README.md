@@ -29,6 +29,32 @@ Informasi paket layanan **hanya tampil di Portal Provider setelah instansi menda
 2. **Pengajuan Paket Layanan:** Provider mengajukan pilihan paket (`Reguler` Rp 100.000, `Unggulan All-In` Rp 200.000, atau `Upgrade Unggulan` +Rp 100.000) di `pages/paket_provider.php` → tercatat di `provider_paket_orders` dengan status `menunggu_konfirmasi`.
 3. **Konfirmasi MOU & Aktivasi Admin:** Konfirmasi MOU/administrasi dilakukan di luar sistem dengan Tim SIMBA, lalu Admin SIMBA mengaktifkan paket di panel **`Review Beasiswa -> Tab Konfirmasi Paket Provider`** (`pages/review_beasiswa_admin.php?tab=paket` → `admin/proses_paket_admin.php`). Khusus **Paket Unggulan / Upgrade**, sistem otomatis mengaktifkan `is_unggulan = 1` pada program milik Provider tersebut.
 
+**Alur Aktivasi Paket (Anti-SCAM Gate + Berbasis MOU / Administrasi):**
+1. **Verifikasi Instansi oleh Admin (Anti-SCAM Gate):** Provider melengkapi profil & legalitas di `pages/profil_provider.php` → Admin SIMBA menyetujui di `Review Beasiswa -> Tab Verifikasi Instansi` (`admin/proses_verifikasi_provider.php`) hingga berstatus `terverifikasi`.
+2. **Pengajuan Paket Layanan:** Provider mengajukan pilihan paket (`Reguler` Rp 100.000, `Unggulan All-In` Rp 200.000, atau `Upgrade Unggulan` +Rp 100.000) di `pages/paket_provider.php` → tercatat di `provider_paket_orders` dengan status `menunggu_konfirmasi`.
+3. **Konfirmasi MOU & Aktivasi Admin:** Konfirmasi MOU/administrasi dilakukan di luar sistem dengan Tim SIMBA, lalu Admin SIMBA mengaktifkan paket di panel **`Review Beasiswa -> Tab Konfirmasi Paket Provider`** (`pages/review_beasiswa_admin.php?tab=paket` → `admin/proses_paket_admin.php`). Khusus **Paket Unggulan / Upgrade**, sistem otomatis mengaktifkan `is_unggulan = 1` pada program milik Provider tersebut.
+
+---
+
+## Fitur Utama per Modul
+
+### Portal Mahasiswa (`pendaftar`)
+- **Autentikasi Ganda:** Registrasi/login manual (`password_hash` / `password_verify`) dan **Google OAuth 2.0** (kompatibel macOS MAMP & Windows Laragon).
+- **Katalog & Filter Aktif:** Filter Jenjang, Jurusan, Kuota, tombol **Reset Filter**, indikator **Sisa Kuota Real-Time** (`Kuota Penuh` otomatis menonaktifkan tombol daftar), dan sisa hari *deadline*.
+- **Halaman Penuh Formulir Pendaftaran (`pages/daftar_beasiswa.php`):** Pre-fill otomatis profil akademik (`NIM`, `Universitas`, `Jenjang`, `Jurusan`, `Semester`, `IPK`, `No. HP`), dropzone upload `KTM`, `Transkrip`, & `Dokumen Pendukung` (`PDF/JPG/PNG` ≤ 2 MB), validasi batas kuota penuh, anti *double-apply*, serta mode revisi (`?revisi=ID`).
+- **Monitoring Progres & Audit Trail (`pages/monitoring_status.php`):** Stepper tahapan custom provider, status screening per dokumen, catatan admin/provider, dan **Timeline Riwayat Perubahan Status (`log_verifikasi`)**.
+- **Cetak Bukti Lolos Seleksi (`pages/cetak_bukti.php`):** Surat resmi *print-friendly* (Save as PDF) khusus pemilik akun berstatus `Diterima`.
+
+### Portal Provider Beasiswa (`provider`)
+- **Profil & Legalitas Anti-SCAM (`pages/profil_provider.php`):** Wajib melengkapi identitas resmi instansi, PIC, dan dokumen legalitas sebelum diizinkan mengajukan program beasiswa.
+- **Paket Layanan & Upgrade (`pages/paket_provider.php` & `provider/proses_paket_provider.php`):** Pengajuan Paket Reguler (Rp 100.000), Paket Unggulan All-In (Rp 200.000), atau Upgrade (+Rp 100.000).
+- **Pengajuan Program & Custom Tahapan (`pages/kelola_beasiswa_provider.php`):** Penegakan aturan **1 Instansi = 1 Program Beasiswa**, penyusunan minimal 2 tahapan seleksi custom + jadwal & *live preview*.
+- **Screening Berkas & Seleksi Pelamar (`pages/seleksi_pendaftar_provider.php` & `pages/screening_berkas.php`):** Pratinjau gambar/PDF langsung + *lightbox zoom*, keputusan per dokumen & tahap, pencatatan Audit Trail otomatis, serta Export CSV / Cetak Rekap ter-scope milik instansi.
+
+### Panel Admin SIMBA (`admin`)
+- **Verifikasi Instansi Anti-SCAM, Kurasi Beasiswa & Konfirmasi Paket (`pages/review_beasiswa_admin.php`):** Menyetujui/menolak legalitas akun Provider (`admin/proses_verifikasi_provider.php`), mengkurasi pengajuan program beasiswa Provider (`admin/proses_review_beasiswa.php`), serta mengonfirmasi aktivasi paket layanan Provider (`Tab Konfirmasi Paket Provider` → `admin/proses_paket_admin.php`).
+- **Pemantauan & Handover (`pages/verifikasi_pendaftar.php`, `pages/cetak_rekap.php`, `admin/export_rekap.php`):** Pantau seluruh pelamar (mode *read-only* agar wewenang seleksi tetap di Provider), cetak rekap berita acara, dan Export CSV UTF-8 BOM berproteksi **CSV/Formula Injection**.
+
 ---
 
 ## Fitur Utama per Modul
